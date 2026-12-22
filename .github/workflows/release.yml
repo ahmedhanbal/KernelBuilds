@@ -1,0 +1,78 @@
+name: Promote build to release
+run-name: Release from run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID of a successful "Build kernel" run (the number in its URL)
+        required: true
+        type: string
+      variant:
+        description: Variant to release
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - stock
+          - ksu
+          - ksun
+          - ksun-susfs
+      notes:
+        description: Extra release notes (Markdown)
+        required: false
+        type: string
+      draft:
+        description: Create as a draft
+        type: boolean
+        default: true
+      prerelease:
+        description: Mark as a prerelease
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release
+  queue: max
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the build run
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::run_id must be a number"; exit 1; }
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '[.path, .head_branch, .conclusion] | join(" ")')
+          [ "$run" = ".github/workflows/build.yml main success" ] || {
+            echo "::error::Run $RUN_ID is not a successful build from main ($run)"; exit 1; }
+
+      - name: Download the tested files
+        run: gh run download "$RUN_ID" --pattern 'kernel-*' --dir artifacts
+
+      - name: Create the release
+        env:
+          VARIANT: ${{ inputs.variant }}
+          NOTES: ${{ inputs.notes }}
+          DRAFT: ${{ inputs.draft }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          args=(--repository "$GH_REPO" --variant "$VARIANT" "--notes=$NOTES")
+          if [ "$DRAFT" = true ]; then args+=(--draft); fi
+          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
+          python3 scripts/release.py artifacts "${args[@]}"

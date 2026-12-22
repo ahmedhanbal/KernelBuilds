@@ -1,0 +1,41 @@
+name: Mirror Clang
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Clang version, for example r584948
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  ensure:
+    name: Ensure Clang ${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    # One run per version at a time. Later runs wait, then find the mirror
+    # complete. The default queue would cancel a waiting run instead.
+    concurrency:
+      group: clang-${{ inputs.version }}
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mirror Clang if it is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^r[0-9]+[a-z]?$ ]] || { echo "::error::Invalid Clang version"; exit 1; }
+          bash scripts/ensure-clang.sh "$VERSION"
