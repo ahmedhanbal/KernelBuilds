@@ -35,7 +35,7 @@
         "16.0-perf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
-          "supported_versions": "13.0-15.0",
+          "warn_above": 15,
           "variants": {
             "stock": {
               "label": "baseOF"
@@ -46,7 +46,7 @@
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-legacy",
-          "supported_versions": "13.0-15.0",
+          "warn_above": 15,
           "variants": {
             "ksun": {
               "label": "suNextOF",
@@ -58,7 +58,7 @@
         "16.0-perf-nf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
-          "supported_versions": "13.0-15.0",
+          "warn_above": 15,
           "variants": {
             "stock": {
               "label": "baseNF"
@@ -69,7 +69,7 @@
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-legacy",
-          "supported_versions": "13.0-15.0",
+          "warn_above": 15,
           "variants": {
             "ksun": {
               "label": "suNextNF",

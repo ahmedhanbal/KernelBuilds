@@ -131,8 +131,13 @@ for variant in $VARIANTS; do
   cp -r "$template" "$package"
   cp out/arch/arm64/boot/Image.gz-dtb out/arch/arm64/boot/dtbo.img "$package/"
   sed -i "s/^kernel.string=.*/kernel.string=$name-$label/" "$package/anykernel.sh"
-  versions=$(get .supported_versions)
-  [ -z "$versions" ] || sed -i "s/^supported.versions=.*/supported.versions=$versions/" "$package/anykernel.sh"
+  android_versions=$(sed -n 's/^supported.versions=//p' "$package/anykernel.sh")
+  warn_above=$(get .warn_above)
+  if [ -n "$warn_above" ]; then
+    sed -i "/^\. tools\/ak3-core.sh/r $here/version-warning.sh" "$package/anykernel.sh"
+    grep -q '^warn_above=' "$package/anykernel.sh" || { echo "::error::Could not add the Android version warning"; exit 1; }
+    android_versions+=" (installer warns above Android $warn_above)"
+  fi
 
   # Everything the short file name leaves out. AnyKernel ignores these keys.
   {
@@ -142,6 +147,7 @@ for variant in $VARIANTS; do
     echo "build.commit_date=$commit_date"
     echo "build.date=$build_date"
     echo "build.variant=$variant"
+    [ -z "$warn_above" ] || echo "build.warn_above=$warn_above"
     echo "build.kernel=$(cat out/include/config/kernel.release)"
     echo "build.clang=${clang_version%% (http*}"
     if [ "$variant" != stock ]; then
@@ -164,7 +170,7 @@ for variant in $VARIANTS; do
     --arg commit "$commit" --arg commit_date "$commit_date" --arg version "$kernel_version" \
     --arg release "$(cat out/include/config/kernel.release)" --arg clang "$clang_version" \
     --arg anykernel "$anykernel_commit" --arg date "$build_date" \
-    --arg android "$(sed -n 's/^supported.versions=//p' "$package/anykernel.sh")" \
+    --arg android "$android_versions" \
     --arg run "${GITHUB_RUN_ID:-local}" --arg file "$file" \
     --arg sha256 "$(cut -d' ' -f1 "$dist/$file.sha256")" \
     --arg susfs "$susfs_version" --argjson ksu "$ksu_info" --argjson experimental "$(jq '.experimental // false' <<<"$target")" \
