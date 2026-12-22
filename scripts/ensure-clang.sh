@@ -23,7 +23,7 @@ trap 'rm -rf "$work"' EXIT
 echo "Clang $version is not mirrored yet. Downloading it from Google."
 curl -fL --no-progress-meter --retry 3 --retry-all-errors -o "$work/clang.tar.gz" \
   "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/$commit/clang-$version.tar.gz"
-"$here/pack-clang.sh" "$version" "$work/clang.tar.gz" "$work/out"
+bash "$here/pack-clang.sh" "$version" "$work/clang.tar.gz" "$work/out"
 
 gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --latest=false \
   --title "Clang $version (build toolchain)" \
