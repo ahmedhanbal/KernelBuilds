@@ -45,6 +45,8 @@ The tested files are published as they are, without a rebuild. Releases start as
 python3 -m unittest discover tests
 ```
 
+To change Clang, set `clang` and add the version to `clang_commits` with a commit of [Google's prebuilts](https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86) that contains it. Google removes old versions from its branches, so a branch name is not enough.
+
 To pin KernelSU, set its `ref` to a full commit SHA. Every build records the commit it used.
 
 ## Keep the source private
