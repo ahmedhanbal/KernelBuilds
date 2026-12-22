@@ -14,11 +14,15 @@ if gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep
   exit 0
 fi
 
+# Google deletes old versions from its branches, so download from a fixed commit.
+commit=$(jq -r --arg v "$version" '.clang_commits[$v] // empty' "$here/../config/targets.json")
+[ -n "$commit" ] || { echo "::error::Add a commit for Clang $version to clang_commits in config/targets.json"; exit 1; }
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 echo "Clang $version is not mirrored yet. Downloading it from Google."
 curl -fL --no-progress-meter --retry 3 --retry-all-errors -o "$work/clang.tar.gz" \
-  "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/mirror-goog-main-llvm-toolchain-source/clang-$version.tar.gz"
+  "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/$commit/clang-$version.tar.gz"
 "$here/pack-clang.sh" "$version" "$work/clang.tar.gz" "$work/out"
 
 gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --latest=false \

@@ -30,6 +30,9 @@ class ConfigTest(unittest.TestCase):
                 if set(branch["variants"]) != {"stock"}:
                     self.assertIn(branch["ksu"], CONFIG["ksu_sources"], name)
 
+    def test_clang_is_pinned(self):
+        self.assertRegex(CONFIG["clang_commits"][CONFIG["clang"]], r"^[0-9a-f]{40}$")
+
 
 class PlanTest(unittest.TestCase):
     def run_plan(self, *args):
