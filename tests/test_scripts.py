@@ -35,7 +35,12 @@ class ConfigTest(unittest.TestCase):
         for repo in CONFIG["repos"].values():
             for name, branch in repo["branches"].items():
                 for variant, spec in branch["variants"].items():
-                    self.assertEqual(spec["label"], expected[variant], name)
+                    touch = ""
+                    if name + "-nf" in repo["branches"]:
+                        touch = "O" if name.startswith("13") else "OF"
+                    elif name.endswith("-nf"):
+                        touch = "N" if name.startswith("13") else "NF"
+                    self.assertEqual(spec["label"], expected[variant] + touch, name)
 
     def test_clang_is_pinned(self):
         self.assertRegex(CONFIG["clang_commits"][CONFIG["clang"]], r"^[0-9a-f]{40}$")
