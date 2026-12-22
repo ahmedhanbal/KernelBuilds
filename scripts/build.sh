@@ -105,6 +105,7 @@ for variant in $VARIANTS; do
   run_logged "$log" make -j"$(nproc)" O=out LOCALVERSION="-$label" Image.gz-dtb dtbo.img
 
   # --- Package ---
+  build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   package="$WORK/package-$label"
   rm -rf "$package"
   cp -r "$template" "$package"
@@ -113,9 +114,26 @@ for variant in $VARIANTS; do
   versions=$(get .supported_versions)
   [ -z "$versions" ] || sed -i "s/^supported.versions=.*/supported.versions=$versions/" "$package/anykernel.sh"
 
+  # Everything the short file name leaves out. AnyKernel ignores these keys.
+  {
+    echo "build.repo=$REPO"
+    echo "build.branch=$BRANCH"
+    echo "build.commit=$commit"
+    echo "build.commit_date=$commit_date"
+    echo "build.date=$build_date"
+    echo "build.variant=$variant"
+    echo "build.kernel=$(cat out/include/config/kernel.release)"
+    echo "build.clang=${clang_version%% (http*}"
+    if [ "$variant" != stock ]; then
+      echo "build.kernelsu=$(jq -r '"\(.url) \(.ref) \(.commit)"' <<<"$ksu_json")"
+    fi
+  } | tr -d "'" >"$WORK/build-properties"
+  sed -i "/^message.word=/r $WORK/build-properties" "$package/anykernel.sh"
+  grep -qx "build.commit=$commit" "$package/anykernel.sh" || { echo "::error::Could not add build details to anykernel.sh"; exit 1; }
+
   dist="$DIST/$label"
   rm -rf "$dist"; mkdir -p "$dist"
-  file="$name-$BRANCH-$label-$(TZ=Asia/Karachi date +%Y%m%d-%H%M)-${commit:0:7}.zip"
+  file="$name-$label-$(TZ=Asia/Karachi date +%Y%m%d-%H%M)-${commit:0:7}.zip"
   (cd "$package" && zip -qr9 "$dist/$file" .)
   (cd "$dist" && sha256sum "$file" >"$file.sha256")
 
@@ -123,7 +141,7 @@ for variant in $VARIANTS; do
     --arg repo "$REPO" --arg branch "$BRANCH" --arg variant "$variant" --arg label "$label" \
     --arg commit "$commit" --arg commit_date "$commit_date" --arg version "$kernel_version" \
     --arg release "$(cat out/include/config/kernel.release)" --arg clang "$clang_version" \
-    --arg anykernel "$anykernel_commit" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --arg anykernel "$anykernel_commit" --arg date "$build_date" \
     --arg android "$(sed -n 's/^supported.versions=//p' "$package/anykernel.sh")" \
     --arg run "${GITHUB_RUN_ID:-local}" --arg file "$file" \
     --arg sha256 "$(cut -d' ' -f1 "$dist/$file.sha256")" \

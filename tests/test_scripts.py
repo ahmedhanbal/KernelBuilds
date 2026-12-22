@@ -30,6 +30,13 @@ class ConfigTest(unittest.TestCase):
                 if set(branch["variants"]) != {"stock"}:
                     self.assertIn(branch["ksu"], CONFIG["ksu_sources"], name)
 
+    def test_labels(self):
+        expected = {"stock": "base", "ksu": "su", "ksun": "suNext", "ksun-susfs": "susNext"}
+        for repo in CONFIG["repos"].values():
+            for name, branch in repo["branches"].items():
+                for variant, spec in branch["variants"].items():
+                    self.assertEqual(spec["label"], expected[variant], name)
+
     def test_clang_is_pinned(self):
         self.assertRegex(CONFIG["clang_commits"][CONFIG["clang"]], r"^[0-9a-f]{40}$")
 

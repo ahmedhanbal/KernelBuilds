@@ -17,6 +17,8 @@ A `-nf` branch is its base branch without the FT3418 touch changes. Combinations
 
 Each run uploads one artifact per branch, holding a folder per variant with the flashable ZIP, its SHA-256 and `build-info.json`. Artifacts expire after 90 days.
 
+ZIPs are named `<kernel>-<variant>-<date>-<commit>.zip`, where the variant is `base`, `su`, `suNext` or `susNext`. The branch, full commit, compiler and KernelSU source are in the `build.*` lines of `anykernel.sh` inside the ZIP, and in the release description.
+
 ## Release a build
 
 1. Download the artifact from the build run and test it.
