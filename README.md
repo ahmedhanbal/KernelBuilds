@@ -17,7 +17,14 @@ A `-nf` branch is its base branch without the FT3418 touch changes. Combinations
 
 Each run uploads one artifact per branch, holding a folder per variant with the flashable ZIP, its SHA-256 and `build-info.json`. Artifacts expire after 90 days.
 
-ZIPs are named `<kernel>-<variant>-<date>-<commit>.zip`, where the variant is `base`, `su`, `suNext` or `susNext`. Branches that have an `-nf` counterpart add a touch suffix: `OF` with the FT3418 touch changes and `NF` without them (`O` and `N` on Android 13). The branch, full commit, compiler and KernelSU source are in the `build.*` lines of `anykernel.sh` inside the ZIP, and in the release description.
+ZIPs are named `<kernel>-<variant>-<date>-<commit>.zip`, where the variant is `base`, `su`, `suNext` or `susNext`. Branches that have an `-nf` counterpart add a suffix:
+
+- `O`: supports spes devices with the original or a replaced LCD
+- `N`: supports spes devices with the original (stock) LCD only
+- `OF`: same as `O`, and guaranteed to work on Android 15 and below as well
+- `NF`: same as `N`, and guaranteed to work on Android 15 and below as well
+
+The branch, full commit, compiler, KernelSU source and version, and SUSFS version are in the `build.*` lines of `anykernel.sh` inside the ZIP, and in the release description.
 
 ## Release a build
 

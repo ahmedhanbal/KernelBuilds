@@ -95,6 +95,20 @@ class ReleaseTest(unittest.TestCase):
                 self.assertIn(text, notes)
             self.assertEqual(len(next(iter(release.load(root, "stock").values()))), 1)
 
+    def test_downloads_versions_and_touch(self):
+        ksu = {"url": "https://k", "commit": "e" * 40, "version": "v3.4.2-legacy (33000)"}
+        base = {"branch": "15.0.0-perf-ksusfs", "commit": "c" * 40, "build_date": "2026-12-22T01:02:03Z"}
+        items = [({**base, "variant": "ksun-susfs", "label": "susNextOF", "file": "a.zip",
+                   "kernelsu": ksu, "susfs_version": "v2.3.0"}, None),
+                 ({**base, "variant": "stock", "label": "base", "file": "b.zip", "kernelsu": None}, None)]
+        text = "\n".join(release.download_lines(items, "o/r"))
+        for part in ("KernelSU-Next v3.4.2-legacy (33000)", "| v2.3.0 |", "- **OF**: ",
+                     "[b.zip](https://github.com/o/r/releases/download/spes-15.0.0-perf-ksusfs-20261222-ccccccc/b.zip) | None | None |"):
+            self.assertIn(part, text)
+        labels = {"baseO": "O", "suNextN": "N", "suNextNF": "NF", "suNext": None, "su": None, "susNext": None}
+        for label, touch in labels.items():
+            self.assertEqual(release.touch_for({"label": label}), touch)
+
     def test_bad_checksum_and_empty(self):
         with tempfile.TemporaryDirectory() as root:
             self.make(root, "stock", sha="0" * 64)

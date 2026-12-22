@@ -35,6 +35,9 @@ run_logged() {
   fi
 }
 
+# Last value a KernelSU Kbuild printed for "-- <name>: <value>".
+logged() { sed -n "s/^-- $1: *//p" "$log" | tail -n 1 | tr -d ' "'; }
+
 # --- KernelSU source -------------------------------------------------------
 ksu_json=null
 ksu=$(get .ksu)
@@ -104,6 +107,23 @@ for variant in $VARIANTS; do
 
   run_logged "$log" make -j"$(nproc)" O=out LOCALVERSION="-$label" Image.gz-dtb dtbo.img
 
+  # Versions as compiled in. KernelSU without a printed tag falls back to the
+  # nearest tag of its source and the version code set in its Kbuild.
+  ksu_info=null ksu_version='' susfs_version=''
+  if [ "$variant" != stock ]; then
+    ksu_version=$(logged 'KernelSU-Next tag')
+    [ -n "$ksu_version" ] || ksu_version=$(git -C "$dir" describe --tags --abbrev=0 2>/dev/null || true)
+    ksu_code=$(logged 'KernelSU-Next version')
+    [ -n "$ksu_code" ] || ksu_code=$(sed -n 's/.*-DKSU_VERSION=\([0-9][0-9]*\).*/\1/p' "$dir/kernel/Kbuild" | sed -n 1p)
+    [ -z "$ksu_code" ] || ksu_version="${ksu_version:+$ksu_version }($ksu_code)"
+    [ -n "$ksu_version" ] || echo "::warning::No KernelSU version found for $label"
+    ksu_info=$(jq --arg v "$ksu_version" '. + {version: $v}' <<<"$ksu_json")
+  fi
+  if [ "$variant" = ksun-susfs ]; then
+    susfs_version=$(logged SUSFS_VERSION)
+    [ -n "$susfs_version" ] || echo "::warning::No SUSFS version found for $label"
+  fi
+
   # --- Package ---
   build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   package="$WORK/package-$label"
@@ -126,7 +146,9 @@ for variant in $VARIANTS; do
     echo "build.clang=${clang_version%% (http*}"
     if [ "$variant" != stock ]; then
       echo "build.kernelsu=$(jq -r '"\(.url) \(.ref) \(.commit)"' <<<"$ksu_json")"
+      echo "build.kernelsu_version=$ksu_version"
     fi
+    [ -z "$susfs_version" ] || echo "build.susfs_version=$susfs_version"
   } | tr -d "'" >"$WORK/build-properties"
   sed -i "/^message.word=/r $WORK/build-properties" "$package/anykernel.sh"
   grep -qx "build.commit=$commit" "$package/anykernel.sh" || { echo "::error::Could not add build details to anykernel.sh"; exit 1; }
@@ -145,10 +167,10 @@ for variant in $VARIANTS; do
     --arg android "$(sed -n 's/^supported.versions=//p' "$package/anykernel.sh")" \
     --arg run "${GITHUB_RUN_ID:-local}" --arg file "$file" \
     --arg sha256 "$(cut -d' ' -f1 "$dist/$file.sha256")" \
-    --argjson ksu "$ksu_json" --argjson experimental "$(jq '.experimental // false' <<<"$target")" \
+    --arg susfs "$susfs_version" --argjson ksu "$ksu_info" --argjson experimental "$(jq '.experimental // false' <<<"$target")" \
     '{repo: $repo, branch: $branch, variant: $variant, label: $label, commit: $commit,
       commit_date: $commit_date, kernel_version: $version, kernel_release: $release,
-      kernelsu: (if $variant == "stock" then null else $ksu end), clang: $clang,
+      kernelsu: $ksu, susfs_version: $susfs, clang: $clang,
       anykernel_commit: $anykernel, android_versions: $android, build_date: $date,
       run_id: $run, experimental: $experimental, file: $file, sha256: $sha256}' \
     >"$dist/build-info.json"

@@ -7,11 +7,19 @@ Usage: release.py <artifact-dir> [--variant NAME] [--notes TEXT] [--draft]
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+
+
+ORIGINAL = "spes with the original (stock) LCD only"
+REPLACED = "spes with the original or a replaced LCD"
+OLDER = "guaranteed to work on Android 15 and below as well"
+TOUCH = {"O": REPLACED, "OF": f"{REPLACED}; {OLDER}", "N": ORIGINAL, "NF": f"{ORIGINAL}; {OLDER}"}
+ROOT_NAMES = {"stock": "None", "ksu": "KernelSU", "ksun": "KernelSU-Next", "ksun-susfs": "KernelSU-Next"}
 
 
 def fail(message):
@@ -40,11 +48,38 @@ def tag_for(info):
     return f"spes-{info['branch']}-{info['build_date'][:10].replace('-', '')}-{info['commit'][:7]}"
 
 
+def touch_for(info):
+    match = re.fullmatch(r"(?:base|su|suNext|susNext)(OF|NF|O|N)", info["label"])
+    return match.group(1) if match else None
+
+
+def download_lines(items, repository):
+    lines = ["## Downloads", "Click a file to download it.", "",
+             "| Download | Root | SUSFS |", "|---|---|---|"]
+    for info, _ in items:
+        ksu = info["kernelsu"]
+        root = ROOT_NAMES[info["variant"]]
+        if ksu:
+            version = ksu.get("version") or "version not recorded"
+            root += f" {version} [`{ksu['commit'][:10]}`]({ksu['url']}/commit/{ksu['commit']})"
+        susfs = "None"
+        if info["variant"] == "ksun-susfs":
+            susfs = info.get("susfs_version") or "version not recorded"
+        url = f"https://github.com/{repository}/releases/download/{tag_for(info)}/{info['file']}"
+        lines.append(f"| **{info['label']}**: [{info['file']}]({url}) | {root} | {susfs} |")
+    touches = sorted({touch_for(info) for info, _ in items} - {None})
+    if touches:
+        lines += ["", "## Supported devices"]
+        lines += [f"- **{touch}**: {TOUCH[touch]}." for touch in touches]
+    return lines + ["", "## Build details"]
+
+
 def notes_for(items, repository, extra):
     first = items[0][0]
     lines = [extra.strip(), ""] if extra.strip() else []
     if first["experimental"]:
         lines += ["> **Experimental branch.** Not part of the regularly tested set.", ""]
+    lines += download_lines(items, repository)
     lines += ["| | |", "|---|---|",
               f"| Kernel | `{first['kernel_version']}` |",
               f"| Source branch | `{first['repo']}` / `{first['branch']}` |",
@@ -53,12 +88,7 @@ def notes_for(items, repository, extra):
               f"| Build date | {first['build_date']} |",
               f"| Android | {first['android_versions']} |",
               f"| Compiler | {first['clang'].split(' (https')[0]} |",
-              f"| Build run | https://github.com/{repository}/actions/runs/{first['run_id']} |",
-              "", "| Variant | File | KernelSU |", "|---|---|---|"]
-    for info, _ in items:
-        ksu = info["kernelsu"]
-        source = f"[`{ksu['commit'][:10]}`]({ksu['url']}/commit/{ksu['commit']})" if ksu else "none"
-        lines.append(f"| {info['variant']} | `{info['file']}` | {source} |")
+              f"| Build run | https://github.com/{repository}/actions/runs/{first['run_id']} |"]
     lines += ["", "**SHA-256**", "```"]
     lines += [f"{info['sha256']}  {info['file']}" for info, _ in items]
     return "\n".join(lines + ["```", ""])
