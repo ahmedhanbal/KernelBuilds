@@ -1,0 +1,325 @@
+{
+  "anykernel": "https://github.com/ahmedhanbal/anykernel",
+  "clang": "r584948",
+  "ksu_sources": {
+    "ksun-legacy": {
+      "url": "https://github.com/KernelSU-Next/KernelSU-Next",
+      "ref": "legacy",
+      "dir": "KernelSU-Next",
+      "legacy_tag": true
+    },
+    "ksun-susfs-youffx": {
+      "url": "https://github.com/Youffx/KernelSU-Next",
+      "ref": "legacy-susfs",
+      "dir": "KernelSU-Next"
+    },
+    "ksun-susfs-sidex15": {
+      "url": "https://github.com/sidex15/KernelSU-Next",
+      "ref": "legacy-susfs-v2",
+      "dir": "KernelSU-Next"
+    },
+    "ksu-backslashxx": {
+      "note": "backslashxx/KernelSU was deleted. This is the commit of the last good build, still served by the parent repository.",
+      "url": "https://github.com/tiann/KernelSU",
+      "ref": "41ddc6ee368f8dc7505e10980e78cee8ad1eb3f3",
+      "dir": "KernelSU"
+    }
+  },
+  "repos": {
+    "kernel_xiaomi_sm6225_spes": {
+      "key_secret": "DEPLOY_KEY_SM6225_SPES",
+      "branches": {
+        "16.0-perf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "supported_versions": "13.0-15.0",
+          "variants": {
+            "stock": {
+              "label": "baseOF"
+            }
+          }
+        },
+        "16.0-perf-ksun": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "supported_versions": "13.0-15.0",
+          "variants": {
+            "ksun": {
+              "label": "suNextOF",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "16.0-perf-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "supported_versions": "13.0-15.0",
+          "variants": {
+            "stock": {
+              "label": "baseNF"
+            }
+          }
+        },
+        "16.0-perf-ksun-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "supported_versions": "13.0-15.0",
+          "variants": {
+            "ksun": {
+              "label": "suNextNF",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "16.0-perf-ksu": {
+          "name": "hanbal-gforce",
+          "defconfig": ["vendor/spes-stock_defconfig", "vendor/xiaomi/spes.config"],
+          "ksu": "ksu-backslashxx",
+          "variants": {
+            "ksu": {
+              "label": "su",
+              "enable": ["KSU_SHELL_HAS_SU_ALWAYS"],
+              "disable": ["KSU_TAMPER_SYSCALL_TABLE"]
+            },
+            "stock": {
+              "label": "base",
+              "disable": ["KSU_TAMPER_SYSCALL_TABLE", "KSU", "KSU_FEATURE_SULOG", "KSU_FEATURE_ADBROOT", "KSU_DEBUG", "KSU_THRONE_TRACKER_ALWAYS_THREADED", "KSU_LSM_SECURITY_HOOKS"]
+            }
+          }
+        },
+        "16.0-perf-ksun-susfs": {
+          "name": "hanbal-gforce",
+          "defconfig": ["vendor/spes-stock_defconfig", "vendor/xiaomi/spes.config"],
+          "ksu": "ksun-susfs-sidex15",
+          "variants": {
+            "ksun-susfs": {
+              "label": "susNext",
+              "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            },
+            "ksun": {
+              "label": "suNext",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG", "KSU_SUSFS"]
+            },
+            "stock": {
+              "label": "base",
+              "disable": ["KSU"]
+            }
+          }
+        }
+      }
+    },
+    "kernel_xiaomi_spes": {
+      "key_secret": "DEPLOY_KEY_XIAOMI_SPES",
+      "branches": {
+        "13.0.0-perf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "variants": {
+            "stock": {
+              "label": "baseO"
+            }
+          }
+        },
+        "13.0.0-perf-ksun": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "variants": {
+            "ksun": {
+              "label": "suNextO",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "13.0.0-perf-ksusfs": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-susfs-youffx",
+          "variants": {
+            "ksun-susfs": {
+              "label": "susNextO",
+              "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "13.0.0-perf-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "variants": {
+            "stock": {
+              "label": "baseN"
+            }
+          }
+        },
+        "13.0.0-perf-ksun-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "variants": {
+            "ksun": {
+              "label": "suNextN",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "13.0.0-perf-ksusfs-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-susfs-youffx",
+          "variants": {
+            "ksun-susfs": {
+              "label": "susNextN",
+              "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "15.0.0-perf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "variants": {
+            "stock": {
+              "label": "baseOF"
+            }
+          }
+        },
+        "15.0.0-perf-ksun": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "variants": {
+            "ksun": {
+              "label": "suNextOF",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "15.0.0-perf-ksusfs": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-susfs-youffx",
+          "variants": {
+            "ksun-susfs": {
+              "label": "susNextOF",
+              "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "15.0.0-perf-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "variants": {
+            "stock": {
+              "label": "baseNF"
+            }
+          }
+        },
+        "15.0.0-perf-ksun-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "variants": {
+            "ksun": {
+              "label": "suNextNF",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "15.0.0-perf-ksusfs-nf": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-susfs-youffx",
+          "variants": {
+            "ksun-susfs": {
+              "label": "susNextNF",
+              "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "main": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-perf_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "master": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "pixel-revert": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-perf_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "preempt-rt": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "rice": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-perf_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "snowcone": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-perf_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "unicorn": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-perf_defconfig"],
+          "experimental": true,
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        }
+      }
+    }
+  }
+}

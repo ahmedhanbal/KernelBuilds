@@ -1,0 +1,158 @@
+name: Build kernel
+run-name: Build ${{ inputs.branch }} (${{ inputs.variant }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Kernel repository
+        required: true
+        type: choice
+        options:
+          - kernel_xiaomi_sm6225_spes
+          - kernel_xiaomi_spes
+      branch:
+        description: Branch (must belong to the repository above; "all" skips experimental ones)
+        required: true
+        type: choice
+        options:
+          - all
+          - 16.0-perf
+          - 16.0-perf-ksun
+          - 16.0-perf-nf
+          - 16.0-perf-ksun-nf
+          - 16.0-perf-ksu
+          - 16.0-perf-ksun-susfs
+          - 13.0.0-perf
+          - 13.0.0-perf-ksun
+          - 13.0.0-perf-ksusfs
+          - 13.0.0-perf-nf
+          - 13.0.0-perf-ksun-nf
+          - 13.0.0-perf-ksusfs-nf
+          - 15.0.0-perf
+          - 15.0.0-perf-ksun
+          - 15.0.0-perf-ksusfs
+          - 15.0.0-perf-nf
+          - 15.0.0-perf-ksun-nf
+          - 15.0.0-perf-ksusfs-nf
+          - main
+          - master
+          - pixel-revert
+          - preempt-rt
+          - rice
+          - snowcone
+          - unicorn
+      variant:
+        description: Variant
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - stock
+          - ksu
+          - ksun
+          - ksun-susfs
+      ref:
+        description: "Optional: build this branch or full commit SHA with the settings of the branch above"
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      clang: ${{ steps.plan.outputs.clang }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          REPO: ${{ inputs.repo }}
+          BRANCH: ${{ inputs.branch }}
+          VARIANT: ${{ inputs.variant }}
+          REF: ${{ inputs.ref }}
+        run: python3 scripts/plan.py
+
+  clang:
+    needs: plan
+    permissions:
+      contents: write
+    uses: ./.github/workflows/toolchain.yml
+    with:
+      version: ${{ needs.plan.outputs.clang }}
+
+  build:
+    name: ${{ matrix.branch }}
+    needs: [plan, clang]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: kernel-source
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Check out build scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: hub
+          persist-credentials: false
+
+      # The deploy key exists only in this step and is removed when it ends.
+      - name: Check out kernel source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
+          ssh-key: ${{ secrets[matrix.key_secret] }}
+          persist-credentials: false
+          fetch-depth: 1
+          path: kernel
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends \
+            bc bison build-essential cpio flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            jq libssl-dev python-is-python3 rsync zip zstd
+
+      - name: Install Clang
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.clang }}
+        run: |
+          mkdir -p toolchain/clang && cd toolchain
+          gh release download "toolchain-clang-$VERSION" --pattern 'clang-*'
+          sha256sum -c "clang-$VERSION.tar.zst.sha256"
+          tar --zstd -xf "clang-$VERSION.tar.zst" -C clang
+          rm "clang-$VERSION.tar.zst"
+
+      - name: Build and package
+        env:
+          REPO: ${{ matrix.repo }}
+          BRANCH: ${{ matrix.branch }}
+          VARIANTS: ${{ matrix.variants }}
+          SRC: kernel
+          CLANG_DIR: toolchain/clang
+          DIST: dist
+          WORK: ${{ runner.temp }}/work
+        run: bash hub/scripts/build.sh
+
+      - name: Upload builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kernel-${{ matrix.branch }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
