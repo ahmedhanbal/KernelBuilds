@@ -78,46 +78,54 @@ class PlanTest(unittest.TestCase):
 
 
 class ReleaseTest(unittest.TestCase):
-    def make(self, root, variant, ksu=None, name=None):
-        info = {"repo": SM, "branch": "15.0-perf", "variant": variant, "label": variant, "commit": "c" * 40,
-                "commit_date": "2026-11-13T00:00:00Z", "kernel_version": "4.19.325", "kernel_release": "r",
-                "kernelsu": ksu, "clang": "clang 22 (https://x)", "anykernel_commit": "d", "run_id": "7",
-                "android_versions": "13.0-15.0", "build_date": "2026-12-22T01:02:03Z", "experimental": False,
-                "file": f"{variant}.zip"}
-        with zipfile.ZipFile(Path(root) / (name or f"{variant}.zip"), "w") as archive:
+    wanted = CONFIG["release"]
+
+    def make(self, root, label, date="2026-12-24T01:02:03Z", name=None, branch=None):
+        ksu = {"url": "https://k", "commit": "e" * 40, "version": "v3.4.2 (33000)"} if "Next" in label else None
+        file = f"hanbal-{label}-{date[11:13]}.zip"
+        info = {"branch": branch or self.wanted[label], "variant": "ksun" if ksu else "stock", "label": label,
+                "commit": "c" * 40, "kernel_version": "4.19.325", "kernelsu": ksu, "build_date": date, "file": file}
+        with zipfile.ZipFile(Path(root) / (name or file), "w") as archive:
             archive.writestr("build-info.json", json.dumps(info))
 
-    def test_grouping_tag_and_notes(self):
+    def test_release_list_matches_branches(self):
+        for label, name in self.wanted.items():
+            branch = next(r["branches"][name] for r in CONFIG["repos"].values() if name in r["branches"])
+            self.assertIn(label, [v["label"] for v in branch["variants"].values()])
+
+    def test_readme_links_match_release(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        links = re.findall(r"\[(\w+)\.zip\]\(https://github.com/ahmedhanbal/KernelBuilds/releases/latest/download/(\w+)\.zip\)", text)
+        self.assertTrue(all(a == b for a, b in links))
+        self.assertEqual(sorted(a for a, _ in links), sorted(self.wanted))
+        old, new = text.split("## Android 16 and above")
+        for label, branch in self.wanted.items():
+            part = old if branch.startswith("15.0-") else new
+            row = "Original" if branch.endswith("-nf") else "Replaced"
+            self.assertRegex(part, rf"\| \*\*{row}\*\* \|.*\[{label}\.zip\]")
+
+    def test_notes_and_newest_build(self):
         with tempfile.TemporaryDirectory() as root:
-            self.make(root, "stock")
-            self.make(root, "ksun", ksu={"url": "https://k", "ref": "legacy", "commit": "e" * 40})
-            items, = release.load(root, "all").values()
-            self.assertEqual(release.tag_for(items[0][0]), "spes-15.0-perf-20261222-ccccccc")
+            for label in self.wanted:
+                self.make(root, label)
+            self.make(root, "baseO", date="2026-12-24T09:02:03Z")
+            self.make(root, "base", branch="15.0-perf-ksu")
+            items = release.load(root, self.wanted)
+            self.assertEqual(list(items), list(self.wanted))
+            self.assertEqual(items["baseO"][0]["build_date"][11:13], "09")
+            self.assertEqual(release.tag_for(items), "spes-20261224-0902")
             notes = release.notes_for(items, "o/r", "Hello")
-            for text in ("Hello", "c" * 40, "actions/runs/7", "https://k/commit/", "4.19.325"):
+            for text in ("Hello", "| Original | KernelSU-Next v3.4.2 (33000) | [suNextNF.zip](https://github.com/o/r/releases/download/spes-20261224-0902/suNextNF.zip) |"):
                 self.assertIn(text, notes)
-            self.assertEqual(len(next(iter(release.load(root, "stock").values()))), 1)
 
-    def test_downloads_versions_and_touch(self):
-        ksu = {"url": "https://k", "commit": "e" * 40, "version": "v3.4.2-legacy (33000)"}
-        base = {"branch": "16.0.0-perf-ksusfs", "commit": "c" * 40, "build_date": "2026-12-22T01:02:03Z"}
-        items = [({**base, "variant": "ksun-susfs", "label": "susNextOF", "file": "a.zip",
-                   "kernelsu": ksu, "susfs_version": "v2.3.0"}, None),
-                 ({**base, "variant": "stock", "label": "base", "file": "b.zip", "kernelsu": None}, None)]
-        text = "\n".join(release.download_lines(items, "o/r"))
-        for part in ("KernelSU-Next v3.4.2-legacy (33000)", "| v2.3.0 |", "- **OF**: ",
-                     "[b.zip](https://github.com/o/r/releases/download/spes-16.0.0-perf-ksusfs-20261222-ccccccc/b.zip) | None | None |"):
-            self.assertIn(part, text)
-        labels = {"baseO": "O", "suNextN": "N", "suNextNF": "NF", "suNext": None, "su": None, "susNext": None}
-        for label, touch in labels.items():
-            self.assertEqual(release.touch_for({"label": label}), touch)
-
-    def test_renamed_and_empty(self):
+    def test_missing_and_renamed(self):
         with tempfile.TemporaryDirectory() as root:
-            self.make(root, "stock", name="other.zip")
-            for variant in ("all", "ksu"):
-                with self.assertRaises(SystemExit):
-                    release.load(root, variant)
+            self.make(root, "baseO")
+            with self.assertRaises(SystemExit):
+                release.load(root, self.wanted)
+            self.make(root, "baseN", name="other.zip")
+            with self.assertRaises(SystemExit):
+                release.load(root, self.wanted)
 
 
 if __name__ == "__main__":

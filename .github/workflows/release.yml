@@ -1,24 +1,13 @@
 name: Promote build to release
-run-name: Release from run ${{ inputs.run_id }}
+run-name: Release kernels
 
 on:
   workflow_dispatch:
     inputs:
-      run_id:
-        description: ID of a successful "Build kernel" run (the number in its URL)
+      run_ids:
+        description: IDs of successful "Build kernel" runs, separated by spaces. Together they must cover every file in the release list.
         required: true
         type: string
-      variant:
-        description: Variant to release
-        required: true
-        default: all
-        type: choice
-        options:
-          - all
-          - stock
-          - ksu
-          - ksun
-          - ksun-susfs
       notes:
         description: Extra release notes (Markdown)
         required: false
@@ -27,10 +16,6 @@ on:
         description: Create as a draft
         type: boolean
         default: true
-      prerelease:
-        description: Mark as a prerelease
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -49,39 +34,35 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN_ID: ${{ inputs.run_id }}
+      RUN_IDS: ${{ inputs.run_ids }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Check the build run
-        run: |
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::run_id must be a number"; exit 1; }
-          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '[.path, .head_branch, .conclusion] | join(" ")')
-          [ "$run" = ".github/workflows/build.yml main success" ] || {
-            echo "::error::Run $RUN_ID is not a successful build from main ($run)"; exit 1; }
-
       - name: Download the tested files
         run: |
           # "gh run download" would unpack the flashable ZIPs.
           mkdir artifacts
-          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
-            --jq '.artifacts[] | select(.name | endswith(".zip")) | [.id, .digest, .name] | @tsv' >list
-          [ -s list ] || { echo "::error::Run $RUN_ID has no flashable ZIPs"; exit 1; }
-          while IFS=$'\t' read -r id digest name; do
-            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" >"artifacts/$name"
-            echo "${digest#sha256:}  artifacts/$name" | sha256sum -c -
-          done <list
+          for id in $RUN_IDS; do
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::Run IDs must be numbers"; exit 1; }
+            run=$(gh api "repos/$GH_REPO/actions/runs/$id" --jq '[.path, .head_branch, .conclusion] | join(" ")')
+            [ "$run" = ".github/workflows/build.yml main success" ] || {
+              echo "::error::Run $id is not a successful build from main ($run)"; exit 1; }
+            gh api --paginate "repos/$GH_REPO/actions/runs/$id/artifacts" \
+              --jq '.artifacts[] | select(.name | endswith(".zip")) | [.id, .digest, .name] | @tsv' >list
+            [ -s list ] || { echo "::error::Run $id has no flashable ZIPs"; exit 1; }
+            while IFS=$'\t' read -r artifact digest name; do
+              gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" >"artifacts/$name"
+              echo "${digest#sha256:}  artifacts/$name" | sha256sum -c -
+            done <list
+          done
 
       - name: Create the release
         env:
-          VARIANT: ${{ inputs.variant }}
           NOTES: ${{ inputs.notes }}
           DRAFT: ${{ inputs.draft }}
-          PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          args=(--repository "$GH_REPO" --variant "$VARIANT" "--notes=$NOTES")
+          args=(--repository "$GH_REPO" "--notes=$NOTES")
           if [ "$DRAFT" = true ]; then args+=(--draft); fi
-          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
           python3 scripts/release.py artifacts "${args[@]}"

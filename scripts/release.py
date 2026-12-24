@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
-"""Turn downloaded build artifacts into GitHub Releases, one per kernel branch.
+"""Publish one GitHub Release holding every kernel listed in targets.json.
 
-Usage: release.py <artifact-dir> [--variant NAME] [--notes TEXT] [--draft]
-                  [--prerelease] [--dry-run]
+Usage: release.py <zip-dir> --repository OWNER/NAME [--notes TEXT] [--draft] [--dry-run]
+
+Files are published as <label>.zip, so releases/latest/download/<label>.zip
+always points to the newest one. That only works if no release misses a label.
 """
 import argparse
 import hashlib
 import json
-import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
-from collections import defaultdict
 from pathlib import Path
 
-
-ORIGINAL = "spes with the original (stock) LCD only"
-REPLACED = "spes with the original or a replaced LCD"
-OLDER = "guaranteed to work on Android 15 and below as well"
-TOUCH = {"O": REPLACED, "OF": f"{REPLACED}; {OLDER}", "N": ORIGINAL, "NF": f"{ORIGINAL}; {OLDER}"}
-ROOT_NAMES = {"stock": "None", "ksu": "KernelSU", "ksun": "KernelSU-Next", "ksun-susfs": "KernelSU-Next"}
+CONFIG = Path(__file__).resolve().parent.parent / "config" / "targets.json"
+ANDROID = {"15.0": "Android 15 and below", "16.0.0": "Android 16 and above"}
+DISPLAY = {"N": "Original", "O": "Replaced (also works with original)"}
 
 
 def fail(message):
@@ -28,118 +26,97 @@ def fail(message):
     sys.exit(1)
 
 
-def load(root, variant):
-    groups = defaultdict(list)
-    for package in sorted(Path(root).glob("*.zip")):
+def load(root, wanted):
+    """Return {label: (info, path)}, using the newest build of each label."""
+    found = {}
+    for package in sorted(Path(root).rglob("*.zip")):
         try:
             with zipfile.ZipFile(package) as archive:
                 info = json.loads(archive.read("build-info.json"))
         except (KeyError, zipfile.BadZipFile):
             fail(f"{package.name} is not a kernel ZIP from this pipeline.")
-        if variant not in ("all", info["variant"]):
-            continue
         if info["file"] != package.name:
             fail(f"{package.name} was built as {info['file']}.")
+        label = info["label"]
+        if wanted.get(label) != info["branch"]:
+            print(f"Skipping {package.name}: not part of the release list.")
+            continue
         info["sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
-        groups[(info["repo"], info["branch"], info["commit"])].append((info, package))
-    if not groups:
-        fail(f"This run has no artifacts for variant '{variant}'.")
-    return groups
+        if label not in found or info["build_date"] > found[label][0]["build_date"]:
+            found[label] = (info, package)
+    missing = [label for label in wanted if label not in found]
+    if missing:
+        fail(f"These runs have no build of: {', '.join(missing)}")
+    return {label: found[label] for label in wanted}
 
 
-def tag_for(info):
-    return f"spes-{info['branch']}-{info['build_date'][:10].replace('-', '')}-{info['commit'][:7]}"
+def newest(items):
+    return max(info["build_date"] for info, _ in items.values())
 
 
-def touch_for(info):
-    match = re.fullmatch(r"(?:base|su|suNext|susNext)(OF|NF|O|N)", info["label"])
-    return match.group(1) if match else None
+def tag_for(items):
+    return "spes-" + newest(items)[:16].replace("-", "").replace("T", "-").replace(":", "")
 
 
-def download_lines(items, repository):
-    lines = ["## Downloads", "Click a file to download it.", "",
-             "| Download | Root | SUSFS |", "|---|---|---|"]
-    for info, _ in items:
-        ksu = info["kernelsu"]
-        root = ROOT_NAMES[info["variant"]]
-        if ksu:
-            version = ksu.get("version") or "version not recorded"
-            root += f" {version} [`{ksu['commit'][:10]}`]({ksu['url']}/commit/{ksu['commit']})"
-        susfs = "None"
-        if info["variant"] == "ksun-susfs":
-            susfs = info.get("susfs_version") or "version not recorded"
-        url = f"https://github.com/{repository}/releases/download/{tag_for(info)}/{info['file']}"
-        lines.append(f"| **{info['label']}**: [{info['file']}]({url}) | {root} | {susfs} |")
-    touches = sorted({touch_for(info) for info, _ in items} - {None})
-    if touches:
-        lines += ["", "## Supported devices"]
-        lines += [f"- **{touch}**: {TOUCH[touch]}." for touch in touches]
-    return lines + ["", "## Build details"]
+def root_for(info):
+    ksu = info["kernelsu"]
+    if not ksu:
+        return "None"
+    name = "KernelSU" if info["variant"] == "ksu" else "KernelSU-Next"
+    text = f"{name} {ksu.get('version') or ''}".strip()
+    if info.get("susfs_version"):
+        text += f" + SUSFS {info['susfs_version']}"
+    return text
 
 
 def notes_for(items, repository, extra):
-    first = items[0][0]
+    base = f"https://github.com/{repository}/releases/download/{tag_for(items)}"
     lines = [extra.strip(), ""] if extra.strip() else []
-    if first["experimental"]:
-        lines += ["> **Experimental branch.** Not part of the regularly tested set.", ""]
-    lines += download_lines(items, repository)
-    lines += ["| | |", "|---|---|",
-              f"| Kernel | `{first['kernel_version']}` |",
-              f"| Source branch | `{first['repo']}` / `{first['branch']}` |",
-              f"| Source commit | `{first['commit']}` |",
-              f"| Commit date | {first['commit_date']} |",
-              f"| Build date | {first['build_date']} |",
-              f"| Android | {first['android_versions']} |",
-              f"| Compiler | {first['clang'].split(' (https')[0]} |",
-              f"| Build run | https://github.com/{repository}/actions/runs/{first['run_id']} |"]
-    lines += ["", "**SHA-256**", "```"]
-    lines += [f"{info['sha256']}  {info['file']}" for info, _ in items]
-    return "\n".join(lines + ["```", ""])
-
-
-def gh(*args):
-    return subprocess.run(["gh", *args], check=True, text=True, capture_output=True).stdout
+    lines += ["Click a file to download it, then flash it in recovery. Do not unpack it."]
+    for prefix, android in ANDROID.items():
+        rows = [(label, info) for label, (info, _) in items.items()
+                if info["branch"].startswith(prefix + "-")]
+        if not rows:
+            continue
+        lines += ["", f"## {android}", "", "| Display | Root | Download |", "|---|---|---|"]
+        for label, info in rows:
+            display = DISPLAY["N" if info["branch"].endswith("-nf") else "O"]
+            lines.append(f"| {display} | {root_for(info)} | [{label}.zip]({base}/{label}.zip) |")
+    lines += ["", "<details><summary>Build details</summary>", "",
+              "| File | Kernel | Branch | Commit | Built | SHA-256 |", "|---|---|---|---|---|---|"]
+    for label, (info, _) in items.items():
+        lines.append(f"| {label}.zip | {info['kernel_version']} | {info['branch']} | `{info['commit'][:7]}` "
+                     f"| {info['build_date'][:10]} | `{info['sha256']}` |")
+    return "\n".join(lines + ["", "</details>", ""])
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root")
     parser.add_argument("--repository", required=True)
-    parser.add_argument("--variant", default="all")
     parser.add_argument("--notes", default="")
     parser.add_argument("--draft", action="store_true")
-    parser.add_argument("--prerelease", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    groups = load(args.root, args.variant)
-    plans = [(tag_for(items[0][0]), items) for items in groups.values()]
-    if not args.dry_run:
-        # Includes drafts, which have no git tag yet.
-        existing = set(gh("api", "--paginate", f"repos/{args.repository}/releases",
-                          "--jq", ".[].tag_name").split())
-        clash = [tag for tag, _ in plans if tag in existing]
-        if clash:
-            fail(f"Release already exists: {', '.join(clash)}. Delete it first to replace it.")
-
-    for tag, items in plans:
-        info = items[0][0]
-        notes = notes_for(items, args.repository, args.notes)
-        title = f"{info['branch']} ({info['build_date'][:10]}, {info['commit'][:7]})"
-        if args.dry_run:
-            print(f"{tag}\n{title}\n\n{notes}")
-            continue
-        with tempfile.TemporaryDirectory() as temp:
-            notes_file = Path(temp) / "notes.md"
-            notes_file.write_text(notes, encoding="utf-8")
-            assets = [str(package) for _, package in items]
-            command = ["release", "create", tag, *assets, "--repo", args.repository,
-                       "--title", title, "--notes-file", str(notes_file)]
-            if args.draft:
-                command.append("--draft")
-            if args.prerelease or info["experimental"]:
-                command.append("--prerelease")
-            print(gh(*command).strip())
+    items = load(args.root, json.loads(CONFIG.read_text(encoding="utf-8"))["release"])
+    tag = tag_for(items)
+    title = f"spes kernels {newest(items)[:10]}"
+    notes = notes_for(items, args.repository, args.notes)
+    if args.dry_run:
+        print(f"{tag}\n{title}\n\n{notes}")
+        return
+    with tempfile.TemporaryDirectory() as temp:
+        notes_file = Path(temp) / "notes.md"
+        notes_file.write_text(notes, encoding="utf-8")
+        assets = []
+        for label, (_, package) in items.items():
+            assets.append(shutil.copy(package, Path(temp) / f"{label}.zip"))
+        # Fails if the tag already has a release.
+        command = ["gh", "release", "create", tag, *map(str, assets), "--repo", args.repository,
+                   "--title", title, "--notes-file", str(notes_file)]
+        command.append("--draft" if args.draft else "--latest")
+        subprocess.run(command, check=True)
 
 
 if __name__ == "__main__":
