@@ -32,7 +32,7 @@
     "kernel_xiaomi_sm6225_spes": {
       "key_secret": "DEPLOY_KEY_SM6225_SPES",
       "branches": {
-        "16.0-perf": {
+        "15.0-perf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "warn_above": 15,
@@ -42,7 +42,7 @@
             }
           }
         },
-        "16.0-perf-ksun": {
+        "15.0-perf-ksun": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-legacy",
@@ -55,7 +55,7 @@
             }
           }
         },
-        "16.0-perf-nf": {
+        "15.0-perf-nf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "warn_above": 15,
@@ -65,7 +65,7 @@
             }
           }
         },
-        "16.0-perf-ksun-nf": {
+        "15.0-perf-ksun-nf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-legacy",
@@ -78,7 +78,7 @@
             }
           }
         },
-        "16.0-perf-ksu": {
+        "15.0-perf-ksu": {
           "name": "hanbal-gforce",
           "defconfig": ["vendor/spes-stock_defconfig", "vendor/xiaomi/spes.config"],
           "ksu": "ksu-backslashxx",
@@ -94,7 +94,7 @@
             }
           }
         },
-        "16.0-perf-ksun-susfs": {
+        "15.0-perf-ksun-susfs": {
           "name": "hanbal-gforce",
           "defconfig": ["vendor/spes-stock_defconfig", "vendor/xiaomi/spes.config"],
           "ksu": "ksun-susfs-sidex15",
@@ -186,67 +186,67 @@
             }
           }
         },
-        "15.0.0-perf": {
+        "16.0.0-perf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "variants": {
             "stock": {
-              "label": "baseOF"
+              "label": "baseO"
             }
           }
         },
-        "15.0.0-perf-ksun": {
+        "16.0.0-perf-ksun": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-legacy",
           "variants": {
             "ksun": {
-              "label": "suNextOF",
+              "label": "suNextO",
               "enable": ["KSU", "KSU_KPROBES_HOOK"],
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }
           }
         },
-        "15.0.0-perf-ksusfs": {
+        "16.0.0-perf-ksusfs": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-susfs-youffx",
           "variants": {
             "ksun-susfs": {
-              "label": "susNextOF",
+              "label": "susNextO",
               "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }
           }
         },
-        "15.0.0-perf-nf": {
+        "16.0.0-perf-nf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "variants": {
             "stock": {
-              "label": "baseNF"
+              "label": "baseN"
             }
           }
         },
-        "15.0.0-perf-ksun-nf": {
+        "16.0.0-perf-ksun-nf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-legacy",
           "variants": {
             "ksun": {
-              "label": "suNextNF",
+              "label": "suNextN",
               "enable": ["KSU", "KSU_KPROBES_HOOK"],
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }
           }
         },
-        "15.0.0-perf-ksusfs-nf": {
+        "16.0.0-perf-ksusfs-nf": {
           "name": "hanbal-perf",
           "defconfig": ["vendor/spes-stock_defconfig"],
           "ksu": "ksun-susfs-youffx",
           "variants": {
             "ksun-susfs": {
-              "label": "susNextNF",
+              "label": "susNextN",
               "enable": ["KSU", "KSU_KPROBES_HOOK", "KSU_SUSFS"],
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }

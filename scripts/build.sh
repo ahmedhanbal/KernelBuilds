@@ -6,7 +6,7 @@
 #   VARIANTS       space-separated variant names
 #   SRC            kernel checkout (disposable: local changes are discarded)
 #   CLANG_DIR      extracted Clang
-#   DIST           output directory, one subdirectory per variant
+#   DIST           output directory, one flashable ZIP per variant
 #   WORK           scratch directory (private: holds the full compiler logs)
 set -euo pipefail
 
@@ -159,12 +159,7 @@ for variant in $VARIANTS; do
   sed -i "/^message.word=/r $WORK/build-properties" "$package/anykernel.sh"
   grep -qx "build.commit=$commit" "$package/anykernel.sh" || { echo "::error::Could not add build details to anykernel.sh"; exit 1; }
 
-  dist="$DIST/$label"
-  rm -rf "$dist"; mkdir -p "$dist"
   file="$name-$label-$(TZ=Asia/Karachi date +%Y%m%d-%H%M)-${commit:0:7}.zip"
-  (cd "$package" && zip -qr9 "$dist/$file" .)
-  (cd "$dist" && sha256sum "$file" >"$file.sha256")
-
   jq -n \
     --arg repo "$REPO" --arg branch "$BRANCH" --arg variant "$variant" --arg label "$label" \
     --arg commit "$commit" --arg commit_date "$commit_date" --arg version "$kernel_version" \
@@ -172,14 +167,17 @@ for variant in $VARIANTS; do
     --arg anykernel "$anykernel_commit" --arg date "$build_date" \
     --arg android "$android_versions" \
     --arg run "${GITHUB_RUN_ID:-local}" --arg file "$file" \
-    --arg sha256 "$(cut -d' ' -f1 "$dist/$file.sha256")" \
     --arg susfs "$susfs_version" --argjson ksu "$ksu_info" --argjson experimental "$(jq '.experimental // false' <<<"$target")" \
     '{repo: $repo, branch: $branch, variant: $variant, label: $label, commit: $commit,
       commit_date: $commit_date, kernel_version: $version, kernel_release: $release,
       kernelsu: $ksu, susfs_version: $susfs, clang: $clang,
       anykernel_commit: $anykernel, android_versions: $android, build_date: $date,
-      run_id: $run, experimental: $experimental, file: $file, sha256: $sha256}' \
-    >"$dist/build-info.json"
+      run_id: $run, experimental: $experimental, file: $file}' \
+    >"$package/build-info.json"
+
+  rm -f "$DIST/$file"
+  (cd "$package" && zip -qr9 "$DIST/$file" .)
+  (cd "$DIST" && sha256sum "$file")
   echo "Built $file in $((SECONDS - start))s"
   echo "::endgroup::"
 done

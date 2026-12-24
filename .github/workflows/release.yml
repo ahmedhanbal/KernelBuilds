@@ -63,7 +63,16 @@ jobs:
             echo "::error::Run $RUN_ID is not a successful build from main ($run)"; exit 1; }
 
       - name: Download the tested files
-        run: gh run download "$RUN_ID" --pattern 'kernel-*' --dir artifacts
+        run: |
+          # "gh run download" would unpack the flashable ZIPs.
+          mkdir artifacts
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | endswith(".zip")) | [.id, .digest, .name] | @tsv' >list
+          [ -s list ] || { echo "::error::Run $RUN_ID has no flashable ZIPs"; exit 1; }
+          while IFS=$'\t' read -r id digest name; do
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" >"artifacts/$name"
+            echo "${digest#sha256:}  artifacts/$name" | sha256sum -c -
+          done <list
 
       - name: Create the release
         env:

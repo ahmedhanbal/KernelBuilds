@@ -15,7 +15,7 @@ Builds and releases for the Redmi Note 11 (`spes` / `spesn`) kernels. The kernel
 
 A `-nf` branch is its base branch without the FT3418 touch changes. Combinations that do not exist are rejected in the first job, with the valid choices listed.
 
-Each run uploads one artifact per branch, holding a folder per variant with the flashable ZIP, its SHA-256 and `build-info.json`. Artifacts expire after 90 days.
+Each variant is uploaded as its own artifact: the recovery ZIP itself, ready for recovery or `adb sideload` without unpacking. Artifacts expire after 90 days.
 
 ZIPs are named `<kernel>-<variant>-<date>-<commit>.zip`, where the variant is `base`, `su`, `suNext` or `susNext`. Branches that have an `-nf` counterpart add a suffix:
 
@@ -24,7 +24,7 @@ ZIPs are named `<kernel>-<variant>-<date>-<commit>.zip`, where the variant is `b
 - `OF`: same as `O`, and guaranteed to work on Android 15 and below as well
 - `NF`: same as `N`, and guaranteed to work on Android 15 and below as well
 
-The branch, full commit, compiler, KernelSU source and version, and SUSFS version are in the `build.*` lines of `anykernel.sh` inside the ZIP, and in the release description.
+The branch, full commit, compiler, KernelSU source and version, and SUSFS version are in `build-info.json` and the `build.*` lines of `anykernel.sh` inside the ZIP, and in the release description.
 
 ## Release a build
 

@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -29,15 +30,17 @@ def fail(message):
 
 def load(root, variant):
     groups = defaultdict(list)
-    for path in sorted(Path(root).rglob("build-info.json")):
-        info = json.loads(path.read_text(encoding="utf-8"))
+    for package in sorted(Path(root).glob("*.zip")):
+        try:
+            with zipfile.ZipFile(package) as archive:
+                info = json.loads(archive.read("build-info.json"))
+        except (KeyError, zipfile.BadZipFile):
+            fail(f"{package.name} is not a kernel ZIP from this pipeline.")
         if variant not in ("all", info["variant"]):
             continue
-        package = path.parent / info["file"]
-        if not package.is_file():
-            fail(f"{info['file']} is missing from the artifact.")
-        if hashlib.sha256(package.read_bytes()).hexdigest() != info["sha256"]:
-            fail(f"{info['file']} does not match its recorded checksum.")
+        if info["file"] != package.name:
+            fail(f"{package.name} was built as {info['file']}.")
+        info["sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
         groups[(info["repo"], info["branch"], info["commit"])].append((info, package))
     if not groups:
         fail(f"This run has no artifacts for variant '{variant}'.")
@@ -129,11 +132,7 @@ def main():
         with tempfile.TemporaryDirectory() as temp:
             notes_file = Path(temp) / "notes.md"
             notes_file.write_text(notes, encoding="utf-8")
-            assets = []
-            for item, package in items:
-                metadata = Path(temp) / f"{package.stem}.json"
-                metadata.write_text(json.dumps(item, indent=2) + "\n", encoding="utf-8")
-                assets += [str(package), str(metadata)]
+            assets = [str(package) for _, package in items]
             command = ["release", "create", tag, *assets, "--repo", args.repository,
                        "--title", title, "--notes-file", str(notes_file)]
             if args.draft:
