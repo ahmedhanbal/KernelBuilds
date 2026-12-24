@@ -62,7 +62,7 @@ class PlanTest(unittest.TestCase):
 
     def test_all_skips_experimental(self):
         names = [i["branch"] for i in self.run_plan(SP, "all", "all")]
-        self.assertEqual(len(names), 12)
+        self.assertEqual(len(names), 6)
         self.assertNotIn("main", names)
         self.assertTrue(all("ksusfs" in i["branch"] for i in self.run_plan(SP, "all", "ksun-susfs")))
 
@@ -70,7 +70,7 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(self.run_plan(SM, "15.0-perf", "stock", "a" * 40)[0]["ref"], "a" * 40)
 
     def test_rejections(self):
-        for args in [("x", "main", "all"), (SM, "13.0.0-perf", "all"), (SM, "15.0-perf", "ksu"),
+        for args in [("x", "main", "all"), (SM, "16.0.0-perf", "all"), (SM, "15.0-perf", "ksu"),
                      (SM, "15.0-perf", "all", "a;b"), (SM, "15.0-perf", "all", "8dc4da8"),
                      (SM, "all", "all", "main"), (SP, "all", "ksu"), (SM, "15.0-perf", "all", "--x")]:
             with self.subTest(args), self.assertRaises(plan.PlanError):
