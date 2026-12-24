@@ -98,10 +98,11 @@ class ReleaseTest(unittest.TestCase):
         links = re.findall(r"\[(\w+)\.zip\]\(https://github.com/ahmedhanbal/KernelBuilds/releases/latest/download/(\w+)\.zip\)", text)
         self.assertTrue(all(a == b for a, b in links))
         self.assertEqual(sorted(a for a, _ in links), sorted(self.wanted))
+        self.assertIn(f"releases/latest/download/{release.MANAGER})", text)
         old, new = text.split("## Android 16 and above")
         for label, branch in self.wanted.items():
             part = old if branch.startswith("15.0-") else new
-            row = "Original" if branch.endswith("-nf") else "Replaced"
+            row = "Original" if branch.endswith("-nf") else "Replaced LCD"
             self.assertRegex(part, rf"\| \*\*{row}\*\* \|.*\[{label}\.zip\]")
 
     def test_notes_and_newest_build(self):
@@ -114,7 +115,8 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(list(items), list(self.wanted))
             self.assertEqual(items["baseO"][0]["build_date"][11:13], "09")
             self.assertEqual(release.tag_for(items), "spes-20261224-0902")
-            notes = release.notes_for(items, "o/r", "Hello")
+            notes = release.notes_for(items, "o/r", "Hello", "m.apk")
+            self.assertEqual(release.manager_tag(items), "v3.4.2")
             for text in ("Hello", "| Original | KernelSU-Next v3.4.2 (33000) | [suNextNF.zip](https://github.com/o/r/releases/download/spes-20261224-0902/suNextNF.zip) |"):
                 self.assertIn(text, notes)
 
