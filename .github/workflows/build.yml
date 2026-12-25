@@ -1,54 +1,16 @@
 name: Build kernel
-run-name: Build ${{ inputs.branch }} (${{ inputs.variant }})
 
+# Started by build-15.0.yml and build-16.0.yml, which list the branches.
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       repo:
-        description: Kernel repository
         required: true
-        type: choice
-        options:
-          - kernel_xiaomi_sm6225_spes
-          - kernel_xiaomi_spes
+        type: string
       branch:
-        description: Branch (must belong to the repository above; "all" skips experimental ones)
         required: true
-        type: choice
-        options:
-          - all
-          - 15.0-perf
-          - 15.0-perf-ksun
-          - 15.0-perf-nf
-          - 15.0-perf-ksun-nf
-          - 15.0-perf-ksu
-          - 15.0-perf-ksun-susfs
-          - 16.0.0-perf
-          - 16.0.0-perf-ksun
-          - 16.0.0-perf-ksusfs
-          - 16.0.0-perf-nf
-          - 16.0.0-perf-ksun-nf
-          - 16.0.0-perf-ksusfs-nf
-          - main
-          - master
-          - pixel-revert
-          - preempt-rt
-          - rice
-          - snowcone
-          - unicorn
-      variant:
-        description: Variant
-        required: true
-        default: all
-        type: choice
-        options:
-          - all
-          - stock
-          - ksu
-          - ksun
-          - ksun-susfs
+        type: string
       ref:
-        description: "Optional: build this branch or full commit SHA with the settings of the branch above"
         required: false
         type: string
 
@@ -71,7 +33,6 @@ jobs:
         env:
           REPO: ${{ inputs.repo }}
           BRANCH: ${{ inputs.branch }}
-          VARIANT: ${{ inputs.variant }}
           REF: ${{ inputs.ref }}
         run: python3 scripts/plan.py
 

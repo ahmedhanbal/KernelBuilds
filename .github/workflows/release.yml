@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       run_ids:
-        description: IDs of successful "Build kernel" runs, separated by spaces. Together they must cover every file in the release list.
+        description: IDs of successful build runs, separated by spaces. Together they must cover every file in the release list.
         required: true
         type: string
       notes:
@@ -47,7 +47,7 @@ jobs:
           for id in $RUN_IDS; do
             [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::Run IDs must be numbers"; exit 1; }
             run=$(gh api "repos/$GH_REPO/actions/runs/$id" --jq '[.path, .head_branch, .conclusion] | join(" ")')
-            [ "$run" = ".github/workflows/build.yml main success" ] || {
+            [[ "$run" =~ ^\.github/workflows/build(-1[56]\.0)?\.yml\ main\ success$ ]] || {
               echo "::error::Run $id is not a successful build from main ($run)"; exit 1; }
             gh api --paginate "repos/$GH_REPO/actions/runs/$id/artifacts" \
               --jq '.artifacts[] | select(.name | endswith(".zip")) | [.id, .digest, .name] | @tsv' >list

@@ -17,11 +17,16 @@ SM, SP = CONFIG["repos"]
 
 
 class ConfigTest(unittest.TestCase):
-    def test_dropdown_matches_config(self):
-        text = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
-        block = re.search(r"\n      branch:.*?options:\n((?:          - [^\n]*\n)+)", text, re.S).group(1)
-        options = re.findall(r"- (\S+)", block)
-        self.assertEqual(options, ["all"] + [b for r in CONFIG["repos"].values() for b in r["branches"]])
+    def test_dropdowns_match_config(self):
+        for version, (repo, target) in zip(("15.0", "16.0"), CONFIG["repos"].items()):
+            text = (ROOT / f".github/workflows/build-{version}.yml").read_text(encoding="utf-8")
+            block = re.search(r"\n      branch:.*?options:\n((?:          - [^\n]*\n)+)", text, re.S).group(1)
+            self.assertEqual(re.findall(r"- (\S+)", block), ["all", *target["branches"]])
+            self.assertIn(f"      repo: {repo}\n", text)
+
+    def test_only_released_branches(self):
+        branches = [b for r in CONFIG["repos"].values() for b in r["branches"]]
+        self.assertEqual(sorted(branches), sorted(CONFIG["release"].values()))
 
     def test_ksu_references_and_variants(self):
         for repo in CONFIG["repos"].values():
@@ -56,23 +61,20 @@ class PlanTest(unittest.TestCase):
         return plan.plan(CONFIG, *args)["include"]
 
     def test_single(self):
-        item, = self.run_plan(SM, "15.0-perf-ksun-susfs", "all")
-        self.assertEqual(item["variants"], "ksun-susfs ksun stock")
-        self.assertEqual(item["ref"], "15.0-perf-ksun-susfs")
+        item, = self.run_plan(SM, "15.0-perf-ksun")
+        self.assertEqual(item["variants"], "ksun")
+        self.assertEqual(item["ref"], "15.0-perf-ksun")
 
-    def test_all_skips_experimental(self):
-        names = [i["branch"] for i in self.run_plan(SP, "all", "all")]
-        self.assertEqual(len(names), 6)
-        self.assertNotIn("main", names)
-        self.assertTrue(all("ksusfs" in i["branch"] for i in self.run_plan(SP, "all", "ksun-susfs")))
+    def test_all(self):
+        self.assertEqual([i["branch"] for i in self.run_plan(SP, "all")], list(CONFIG["repos"][SP]["branches"]))
 
     def test_ref_override(self):
-        self.assertEqual(self.run_plan(SM, "15.0-perf", "stock", "a" * 40)[0]["ref"], "a" * 40)
+        self.assertEqual(self.run_plan(SM, "15.0-perf", "a" * 40)[0]["ref"], "a" * 40)
 
     def test_rejections(self):
-        for args in [("x", "main", "all"), (SM, "16.0.0-perf", "all"), (SM, "15.0-perf", "ksu"),
-                     (SM, "15.0-perf", "all", "a;b"), (SM, "15.0-perf", "all", "8dc4da8"),
-                     (SM, "all", "all", "main"), (SP, "all", "ksu"), (SM, "15.0-perf", "all", "--x")]:
+        for args in [("x", "main"), (SM, "16.0.0-perf"), (SP, "main"), (SM, "15.0-perf-ksun-susfs"),
+                     (SM, "15.0-perf", "a;b"), (SM, "15.0-perf", "8dc4da8"),
+                     (SM, "all", "main"), (SM, "15.0-perf", "--x")]:
             with self.subTest(args), self.assertRaises(plan.PlanError):
                 plan.plan(CONFIG, *args)
 

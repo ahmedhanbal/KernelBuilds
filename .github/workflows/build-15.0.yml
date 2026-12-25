@@ -1,0 +1,33 @@
+name: Build 15.0 (kernel_xiaomi_sm6225_spes)
+run-name: Build ${{ inputs.branch }} (15.0)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of kernel_xiaomi_sm6225_spes
+        required: true
+        type: choice
+        options:
+          - all
+          - 15.0-perf
+          - 15.0-perf-ksun
+          - 15.0-perf-nf
+          - 15.0-perf-ksun-nf
+      ref:
+        description: "Optional: build this branch or full commit SHA with the settings of the branch above"
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build.yml
+    with:
+      repo: kernel_xiaomi_sm6225_spes
+      branch: ${{ inputs.branch }}
+      ref: ${{ inputs.ref }}
+    secrets: inherit

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the workflow inputs and print the build matrix.
 
-Reads REPO, BRANCH, VARIANT and REF from the environment. Writes `matrix` and
+Reads REPO, BRANCH and REF from the environment. Writes `matrix` and
 `clang` to $GITHUB_OUTPUT when it is set, otherwise to stdout.
 """
 import json
@@ -17,7 +17,7 @@ class PlanError(Exception):
     pass
 
 
-def plan(config, repo, branch, variant, ref=""):
+def plan(config, repo, branch, ref=""):
     if repo not in config["repos"]:
         raise PlanError(f"Unknown repository '{repo}'. Choose from: {', '.join(config['repos'])}")
     target = config["repos"][repo]
@@ -26,10 +26,7 @@ def plan(config, repo, branch, variant, ref=""):
     if branch == "all":
         if ref:
             raise PlanError("'ref' needs one specific branch, not 'all'.")
-        names = [n for n, b in branches.items()
-                 if not b.get("experimental") and (variant == "all" or variant in b["variants"])]
-        if not names:
-            raise PlanError(f"No branch of {repo} has the variant '{variant}'.")
+        names = list(branches)
     elif branch in branches:
         names = [branch]
     else:
@@ -40,26 +37,20 @@ def plan(config, repo, branch, variant, ref=""):
     if re.fullmatch(r"[0-9a-f]{7,39}", ref):
         raise PlanError("Use the full 40-character commit SHA in 'ref'.")
 
-    include = []
-    for name in names:
-        available = list(branches[name]["variants"])
-        if variant != "all" and variant not in available:
-            raise PlanError(f"{name} has no '{variant}' variant. Choose from: all, {', '.join(available)}")
-        include.append({
-            "repo": repo,
-            "branch": name,
-            "ref": ref or name,
-            "variants": " ".join(available if variant == "all" else [variant]),
-            "key_secret": target["key_secret"],
-        })
-    return {"include": include}
+    return {"include": [{
+        "repo": repo,
+        "branch": name,
+        "ref": ref or name,
+        "variants": " ".join(branches[name]["variants"]),
+        "key_secret": target["key_secret"],
+    } for name in names]}
 
 
 def main():
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    env = {k: os.environ.get(k, "").strip() for k in ("REPO", "BRANCH", "VARIANT", "REF")}
+    env = {k: os.environ.get(k, "").strip() for k in ("REPO", "BRANCH", "REF")}
     try:
-        matrix = plan(config, env["REPO"], env["BRANCH"], env["VARIANT"] or "all", env["REF"])
+        matrix = plan(config, env["REPO"], env["BRANCH"], env["REF"])
     except PlanError as error:
         print(f"::error::{error}")
         return 1
