@@ -71,6 +71,29 @@
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }
           }
+        },
+        "15.0-base-F": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "warn_above": 15,
+          "variants": {
+            "stock": {
+              "label": "base-F"
+            }
+          }
+        },
+        "15.0-suNext-F": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "warn_above": 15,
+          "variants": {
+            "ksun": {
+              "label": "suNext-F",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
         }
       }
     },
@@ -114,6 +137,27 @@
           "variants": {
             "ksun": {
               "label": "suNextN",
+              "enable": ["KSU", "KSU_KPROBES_HOOK"],
+              "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
+            }
+          }
+        },
+        "16.0.0-base": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "variants": {
+            "stock": {
+              "label": "base"
+            }
+          }
+        },
+        "16.0.0-suNext": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig"],
+          "ksu": "ksun-legacy",
+          "variants": {
+            "ksun": {
+              "label": "suNext",
               "enable": ["KSU", "KSU_KPROBES_HOOK"],
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }

@@ -24,9 +24,9 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(re.findall(r"- (\S+)", block), ["all", *target["branches"]])
             self.assertIn(f"      repo: {repo}\n", text)
 
-    def test_only_released_branches(self):
+    def test_released_branches_are_built(self):
         branches = [b for r in CONFIG["repos"].values() for b in r["branches"]]
-        self.assertEqual(sorted(branches), sorted(CONFIG["release"].values()))
+        self.assertLessEqual(set(CONFIG["release"].values()), set(branches))
 
     def test_ksu_references_and_variants(self):
         for repo in CONFIG["repos"].values():
@@ -50,6 +50,10 @@ class ConfigTest(unittest.TestCase):
                         touch = "OF" if name.startswith("15") else "O"
                     elif name.endswith("-nf"):
                         touch = "NF" if name.startswith("15") else "N"
+                    elif "-perf" not in name:
+                        # One build for every display, named after its branch.
+                        touch = "-F" if name.startswith("15") else ""
+                        self.assertEqual(name.split("-", 1)[1], spec["label"])
                     self.assertEqual(spec["label"], expected[variant] + touch, name)
 
     def test_clang_is_pinned(self):
