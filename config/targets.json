@@ -5,14 +5,10 @@
     "r584948": "f1968cd2a867012b7c64ed58bd8c5d7a2372ecc3"
   },
   "release": {
-    "baseNF": "15.0-perf-nf",
-    "baseOF": "15.0-perf",
-    "suNextNF": "15.0-perf-ksun-nf",
-    "suNextOF": "15.0-perf-ksun",
-    "baseN": "16.0.0-perf-nf",
-    "baseO": "16.0.0-perf",
-    "suNextN": "16.0.0-perf-ksun-nf",
-    "suNextO": "16.0.0-perf-ksun"
+    "base-F": "15.0-base-F",
+    "suNext-F": "15.0-suNext-F",
+    "base": "16.0.0-base",
+    "suNext": "16.0.0-suNext"
   },
   "ksu_sources": {
     "ksun-legacy": {

@@ -20,7 +20,6 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / "config" / "targets.json"
 ANDROID = {"15.0": "Android 15 and below", "16.0.0": "Android 16 and above"}
-DISPLAY = {"N": "Original", "O": "Replaced LCD (also works with original)"}
 
 MANAGER = "KernelSU-Next-manager.apk"
 MANAGER_REPO = "KernelSU-Next/KernelSU-Next"
@@ -97,16 +96,16 @@ def notes_for(items, repository, extra, manager):
     base = f"https://github.com/{repository}/releases/download/{tag_for(items)}"
     lines = [extra.strip(), ""] if extra.strip() else []
     lines += ["Click a file to download it, then flash it in recovery. Do not unpack it.", "",
+              "Every file works with both the original display and a replaced LCD.", "",
               f"For KernelSU-Next, also install the manager app: [{MANAGER}]({base}/{MANAGER}) ({manager})"]
     for prefix, android in ANDROID.items():
         rows = [(label, info) for label, (info, _) in items.items()
                 if info["branch"].startswith(prefix + "-")]
         if not rows:
             continue
-        lines += ["", f"## {android}", "", "| Display | Root | Download |", "|---|---|---|"]
+        lines += ["", f"## {android}", "", "| Root | Download |", "|---|---|"]
         for label, info in rows:
-            display = DISPLAY["N" if info["branch"].endswith("-nf") else "O"]
-            lines.append(f"| {display} | {root_for(info)} | [{label}.zip]({base}/{label}.zip) |")
+            lines.append(f"| {root_for(info)} | [{label}.zip]({base}/{label}.zip) |")
     lines += ["", "<details><summary>Build details</summary>", "",
               "| File | Kernel | Branch | Commit | Built | SHA-256 |", "|---|---|---|---|---|---|"]
     for label, (info, _) in items.items():

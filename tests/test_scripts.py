@@ -101,37 +101,36 @@ class ReleaseTest(unittest.TestCase):
 
     def test_readme_links_match_release(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
-        links = re.findall(r"\[(\w+)\.zip\]\(https://github.com/ahmedhanbal/KernelBuilds/releases/latest/download/(\w+)\.zip\)", text)
+        links = re.findall(r"\[([\w-]+)\.zip\]\(https://github.com/ahmedhanbal/KernelBuilds/releases/latest/download/([\w-]+)\.zip\)", text)
         self.assertTrue(all(a == b for a, b in links))
         self.assertEqual(sorted(a for a, _ in links), sorted(self.wanted))
         self.assertIn(f"releases/latest/download/{release.MANAGER})", text)
         old, new = text.split("## Android 16 and above")
         for label, branch in self.wanted.items():
             part = old if branch.startswith("15.0-") else new
-            row = "Original" if branch.endswith("-nf") else "Replaced LCD"
-            self.assertRegex(part, rf"\| \*\*{row}\*\* \|.*\[{label}\.zip\]")
+            self.assertIn(f"[{label}.zip]", part)
 
     def test_notes_and_newest_build(self):
         with tempfile.TemporaryDirectory() as root:
             for label in self.wanted:
                 self.make(root, label)
-            self.make(root, "baseO", date="2026-12-24T09:02:03Z")
-            self.make(root, "base", branch="15.0-perf-ksu")
+            self.make(root, "base", date="2026-12-24T09:02:03Z")
+            self.make(root, "baseO", branch="16.0.0-perf")
             items = release.load(root, self.wanted)
             self.assertEqual(list(items), list(self.wanted))
-            self.assertEqual(items["baseO"][0]["build_date"][11:13], "09")
+            self.assertEqual(items["base"][0]["build_date"][11:13], "09")
             self.assertEqual(release.tag_for(items), "spes-20261224-0902")
             notes = release.notes_for(items, "o/r", "Hello", "m.apk")
             self.assertEqual(release.manager_tag(items), "v3.4.2")
-            for text in ("Hello", "| Original | KernelSU-Next v3.4.2 (33000) | [suNextNF.zip](https://github.com/o/r/releases/download/spes-20261224-0902/suNextNF.zip) |"):
+            for text in ("Hello", "| KernelSU-Next v3.4.2 (33000) | [suNext-F.zip](https://github.com/o/r/releases/download/spes-20261224-0902/suNext-F.zip) |"):
                 self.assertIn(text, notes)
 
     def test_missing_and_renamed(self):
         with tempfile.TemporaryDirectory() as root:
-            self.make(root, "baseO")
+            self.make(root, "base")
             with self.assertRaises(SystemExit):
                 release.load(root, self.wanted)
-            self.make(root, "baseN", name="other.zip")
+            self.make(root, "suNext", name="other.zip")
             with self.assertRaises(SystemExit):
                 release.load(root, self.wanted)
 
