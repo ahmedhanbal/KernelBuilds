@@ -42,5 +42,12 @@ mkbootimg --header_version 3 --os_version 13.0.0 --os_patch_level 2023-01 \
   --cmdline "console=tty0 loop.max_part=7 datapart=/dev/mmcblk0p1 droidian.lvm.disable lsm=lockdown,yama,loadpin,safesetid,integrity,apparmor" \
   --output "$out/$name-sdcard-boot.img"
 cp "$work/dtbo.img" "$out/$name-dtbo.img"
-(cd "$here/droidian/adaptation" && zip -qr -X "$out/adaptation-droidian-spes.zip" .)
+
+cp -r "$here/droidian/adaptation" "$work/adaptation"
+plugins="$work/adaptation/rootfs/usr/lib/aarch64-linux-gnu/ofono/plugins"
+mkdir -p "$plugins"
+aarch64-linux-gnu-gcc -shared -fPIC -O2 -Wall -Wextra -Werror -fvisibility=hidden -nostdlib \
+  -Wl,--build-id=none,-z,relro,-z,now,-z,max-page-size=4096 -s \
+  -o "$plugins/spes-sim-names.so" "$here/droidian/ofono-sim-names/spes-sim-names.c"
+(cd "$work/adaptation" && zip -qr -X "$out/adaptation-droidian-spes.zip" .)
 (cd "$out" && sha256sum -- * >SHA256SUMS && ls -l && cat SHA256SUMS)

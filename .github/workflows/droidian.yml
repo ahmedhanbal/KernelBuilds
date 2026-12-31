@@ -26,7 +26,7 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends cpio mkbootimg zip
+          sudo apt-get install -yq --no-install-recommends cpio gcc-aarch64-linux-gnu mkbootimg zip
 
       - name: Download the kernel
         env:
