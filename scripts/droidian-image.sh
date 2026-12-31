@@ -28,6 +28,12 @@ chmod -R u=rwX,go=rX "$work/overlay"; chmod 755 "$work/overlay/scripts/local-bot
 (cd "$work/overlay" && find . -mindepth 1 | LC_ALL=C sort | cpio -o -H newc -R 0:0 --quiet) >"$work/overlay.cpio"
 cat "$work/initrd.cpio" "$work/overlay.cpio" | gzip -9n >"$work/ramdisk.gz"
 
+# The mkbootimg of Ubuntu imports a GKI signing module it does not ship. This
+# image is not signed, so an empty one is enough.
+mkdir -p "$work/py/gki"; touch "$work/py/gki/__init__.py"
+echo 'generate_gki_certificate = None' >"$work/py/gki/generate_gki_certificate.py"
+export PYTHONPATH="$work/py"
+
 # datapart selects the card. Without it the initramfs would use userdata.
 mkbootimg --header_version 3 --os_version 13.0.0 --os_patch_level 2023-01 \
   --kernel "$work/Image.gz-dtb" --ramdisk "$work/ramdisk.gz" \
