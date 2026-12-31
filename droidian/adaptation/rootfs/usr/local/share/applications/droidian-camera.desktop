@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.2
+Type=Application
+Name=Camera
+Exec=/bin/sh /usr/lib/spes/camera.sh
+TryExec=/usr/bin/droidian-camera
+Icon=camera-app
+Terminal=false
+StartupNotify=false
+Comment=Camera
+Categories=AudioVideo;Video;Photography

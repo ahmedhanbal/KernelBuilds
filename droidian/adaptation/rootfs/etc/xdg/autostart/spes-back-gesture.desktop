@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=spes back gesture
+Exec=/bin/sh /usr/lib/spes/back-gesture.sh
+NoDisplay=true
