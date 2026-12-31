@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=spes call audio
+Exec=/usr/bin/python3 /usr/lib/spes/call-audio.py
+NoDisplay=true

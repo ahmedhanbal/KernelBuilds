@@ -1,0 +1,2 @@
+# Let the user turn the torch on.
+SUBSYSTEM=="leds", KERNEL=="led:torch_0", ACTION=="add", RUN+="/usr/bin/chgrp video /sys%p/brightness", RUN+="/usr/bin/chmod 664 /sys%p/brightness"
