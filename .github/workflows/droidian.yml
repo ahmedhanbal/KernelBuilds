@@ -1,0 +1,56 @@
+name: Droidian SD card image
+run-name: Droidian SD card image from run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run ID of a finished 15.0-droidian build
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends cpio mkbootimg zip
+
+      - name: Download the kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -p 'hanbal-perf-droidian-*' -D kernel
+
+      - name: Download the Droidian initramfs
+        env:
+          URL: https://production.repo.droidian.org/pool/main/i/initramfs-tools-halium/linux-initramfs-halium-generic_2025.04.11.0+git20250411210410.e515727.next.production_arm64.deb
+          SHA256: bcabeda8d27c28c8694e3e174533af46205e9f68dda4b5ae3bba8fb78b7a8594
+        run: |
+          curl -fsSL --retry 3 -o initramfs.deb "$URL"
+          echo "$SHA256  initramfs.deb" | sha256sum -c
+
+      - name: Make the images
+        run: |
+          mapfile -t zips < <(find kernel -name '*.zip')
+          [ "${#zips[@]}" = 1 ] || { printf '::error::Expected one kernel ZIP, found %s\n' "${#zips[@]}"; exit 1; }
+          bash scripts/droidian-image.sh "${zips[0]}" initramfs.deb dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: droidian-spes-sdcard
+          path: dist
+          if-no-files-found: error
+          retention-days: 90

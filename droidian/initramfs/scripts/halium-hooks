@@ -1,0 +1,27 @@
+# Sourced by scripts/halium before it mounts the partition given in datapart=.
+
+# The card can show up later than the internal storage.
+sd_tries=0
+while [ ! -b /dev/mmcblk0 ] && [ "$sd_tries" -lt 20 ]; do
+	sleep 1
+	sd_tries=$((sd_tries + 1))
+done
+udevadm settle 2>/dev/null || sleep 1
+
+# A card without a partition table has its filesystem on the whole device.
+if [ -b /dev/mmcblk0 ] && [ ! -e /dev/mmcblk0p1 ]; then
+	ln -s mmcblk0 /dev/mmcblk0p1
+fi
+echo "initrd: sdcard: waited ${sd_tries}s, type $(blkid -o value -s TYPE /dev/mmcblk0p1 2>/dev/null)" >/dev/kmsg
+
+# scripts/halium expects ext4 on this partition. Keep the ext4 tools away from
+# a card with another filesystem.
+sd_is_ext() {
+	for sd_arg; do :; done
+	case "$(blkid -o value -s TYPE "$sd_arg" 2>/dev/null)" in
+	ext2 | ext3 | ext4) return 0 ;;
+	esac
+	return 1
+}
+e2fsck() { if sd_is_ext "$@"; then command e2fsck "$@"; fi; }
+resize2fs() { if sd_is_ext "$@"; then command resize2fs "$@"; fi; }

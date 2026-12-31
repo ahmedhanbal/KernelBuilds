@@ -1,0 +1,56 @@
+#!/sbin/sh
+# Copies the spes files into rootfs.img on the SD card.
+OUTFD=/proc/self/fd/$2
+ZIP="$3"
+TMP=${SPES_TMP:-/tmp/spes-droidian}
+DEV=${SPES_DEV:-/dev/block/mmcblk0}
+
+ui_print() { echo -e "ui_print $1\nui_print" >>"$OUTFD"; }
+cleanup() {
+	cd /
+	sync
+	umount "$TMP/root" 2>/dev/null
+	[ -z "$own_mount" ] || umount "$TMP/card" 2>/dev/null
+	rm -rf "$TMP/files"
+}
+abort() { ui_print "ERROR: $1"; cleanup; exit 1; }
+
+ui_print "Droidian adaptation for spes/spesn"
+own_mount=""
+mkdir -p "$TMP/card" "$TMP/root" "$TMP/files"
+
+# Use the card where recovery mounted it, otherwise mount it here.
+img=""
+for dir in $(awk -v d="$DEV" 'index($1, d) == 1 { print $2 }' /proc/mounts) /external_sd /sdcard1; do
+	if [ -f "$dir/rootfs.img" ]; then img="$dir/rootfs.img"; break; fi
+done
+if [ -z "$img" ]; then
+	part="${DEV}p1"
+	[ -e "$part" ] || part="$DEV"
+	[ -e "$part" ] || abort "No SD card found"
+	for type in exfat vfat ext4 auto; do
+		if mount -t $type "$part" "$TMP/card" 2>/dev/null; then own_mount=1; break; fi
+	done
+	[ -n "$own_mount" ] || mount.exfat-fuse "$part" "$TMP/card" 2>/dev/null && own_mount=1
+	[ -n "$own_mount" ] || abort "Could not mount the SD card"
+	img="$TMP/card/rootfs.img"
+fi
+[ -f "$img" ] || abort "rootfs.img is not in the top folder of the SD card"
+ui_print "Found $img"
+
+mount -t ext4 -o loop,rw "$img" "$TMP/root" 2>/dev/null || mount "$img" "$TMP/root" ||
+	abort "Could not mount rootfs.img"
+[ -d "$TMP/root/var/lib/lxc/android" ] || abort "rootfs.img is not a Droidian image"
+touch "$TMP/root/.spes" 2>/dev/null && rm "$TMP/root/.spes" || abort "rootfs.img is read-only or full"
+
+unzip -o "$ZIP" 'rootfs/*' -d "$TMP/files" >/dev/null || abort "Could not unpack the ZIP"
+cd "$TMP/files/rootfs" || abort "The ZIP has no files"
+find . -type f | while read -r file; do
+	mkdir -p "$TMP/root/$(dirname "$file")" && cp "$file" "$TMP/root/$file" &&
+		chown 0:0 "$TMP/root/$file" && chmod 644 "$TMP/root/$file" || touch "$TMP/failed"
+done
+if [ -e "$TMP/failed" ]; then rm "$TMP/failed"; abort "Could not copy every file"; fi
+
+cleanup
+ui_print "Done"
+exit 0

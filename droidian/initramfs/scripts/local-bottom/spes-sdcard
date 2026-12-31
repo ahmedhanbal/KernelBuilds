@@ -1,0 +1,30 @@
+#!/bin/sh
+case "$1" in prereqs) exit 0 ;; esac
+
+say() { echo "initrd: sdcard: $*" >/dev/kmsg; }
+
+[ -e "$rootmnt/userdata/rootfs.img" ] || exit 0
+
+# exFAT and FAT have no owners, permissions or sockets, which Android needs in
+# /data. Keep Android's data inside rootfs.img instead.
+case "$(awk -v m="$rootmnt/userdata" '$2 == m { t = $3 } END { print t }' /proc/mounts)" in
+ext2 | ext3 | ext4) ;;
+*)
+	mkdir -p "$rootmnt/var/lib/android-data"
+	mount -o bind "$rootmnt/var/lib/android-data" "$rootmnt/android/data" &&
+		say "android data is in rootfs.img"
+	;;
+esac
+
+# Prefer a vendor.img on the card over the vendor partition of the phone.
+if [ -f "$rootmnt/userdata/vendor.img" ]; then
+	mkdir -p /sdvendor "$rootmnt/android/vendor"
+	if mount -o loop,ro "$rootmnt/userdata/vendor.img" /sdvendor && [ -e /sdvendor/build.prop ]; then
+		umount "$rootmnt/android/vendor" 2>/dev/null
+		mount --move /sdvendor "$rootmnt/android/vendor" && say "using vendor.img from the card"
+	else
+		umount /sdvendor 2>/dev/null
+		say "vendor.img is not a raw vendor image, using the phone's vendor"
+	fi
+fi
+exit 0
