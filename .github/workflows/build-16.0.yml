@@ -16,6 +16,7 @@ on:
           - 16.0.0-perf-ksun-nf
           - 16.0.0-base
           - 16.0.0-suNext
+          - 16.0.0-droidian
       ref:
         description: "Optional: build this branch or full commit SHA with the settings of the branch above"
         required: false

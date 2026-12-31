@@ -167,6 +167,15 @@
               "disable": ["KSU_MANUAL_HOOK", "KSU_ALLOWLIST_WORKAROUND", "KSU_DEBUG"]
             }
           }
+        },
+        "16.0.0-droidian": {
+          "name": "hanbal-perf",
+          "defconfig": ["vendor/spes-stock_defconfig", "vendor/droidian.config"],
+          "variants": {
+            "stock": {
+              "label": "droidian"
+            }
+          }
         }
       }
     }
