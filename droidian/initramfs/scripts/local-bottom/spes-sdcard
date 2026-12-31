@@ -19,7 +19,10 @@ esac
 # Prefer a vendor.img on the card over the vendor partition of the phone.
 if [ -f "$rootmnt/userdata/vendor.img" ]; then
 	mkdir -p /sdvendor "$rootmnt/android/vendor"
-	if mount -o loop,ro "$rootmnt/userdata/vendor.img" /sdvendor && [ -e /sdvendor/build.prop ]; then
+	for type in erofs ext4; do
+		mount -t $type -o loop,ro "$rootmnt/userdata/vendor.img" /sdvendor && break
+	done
+	if [ -e /sdvendor/build.prop ]; then
 		umount "$rootmnt/android/vendor" 2>/dev/null
 		mount --move /sdvendor "$rootmnt/android/vendor" && say "using vendor.img from the card"
 	else
