@@ -1,17 +1,24 @@
 #!/usr/bin/python3
-"""Let the SIM menu of the Settings app choose the SIM for mobile data.
+"""Let "Data Connection" in the Settings app choose the SIM for mobile data.
 
-The menu gives the connection profile of the chosen SIM a lower route metric
-than the others. It needs one profile per SIM, bound to its card, so make
-those. When the choice changes, tell oFono and NetworkManager about it.
+Settings lists every SIM with mobile data turned on, and gives the profile of
+the chosen one a lower route metric. NetworkManager would then connect both,
+but the modem only does data on one SIM at a time. So keep the other SIM idle
+and tell oFono which one to use.
+
+Settings needs one profile per SIM, bound to its card. Make those.
 """
 import subprocess
+import xml.etree.ElementTree as ElementTree
 
 from gi.repository import Gio, GLib
 
+NM = "org.freedesktop.NetworkManager"
 OFONO = "org.ofono"
 MODEMS = ("/ril_0", "/ril_1")
-PREFERRED, OTHER = 1040, 1050
+PREFERRED, OTHER = 1040, 1050  # The values Settings uses.
+PROVIDERS = "/usr/share/mobile-broadband-provider-info/serviceproviders.xml"
+USER_REQUESTED = "39"
 bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
 current = None  # The modem that was set up last.
 pending = 0
@@ -22,32 +29,47 @@ def ofono(path, interface, method, args=None):
     return reply.unpack()
 
 
-def nmcli(*args, timeout=40):
+def nmcli(*args, timeout=45):
     result = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+def access_point(imsi):
+    """APN, user and password of the network that issued the card."""
+    try:
+        providers = ElementTree.parse(PROVIDERS).getroot().iter("provider")
+    except (OSError, ElementTree.ParseError):
+        return "internet", "", ""
+    for provider in providers:
+        if not any(imsi.startswith((n.get("mcc") or "?") + (n.get("mnc") or "?"))
+                   for n in provider.iter("network-id")):
+            continue
+        for apn in provider.iter("apn"):
+            uses = [use.get("type") for use in apn.iter("usage")]
+            if not uses or "internet" in uses:
+                return (apn.get("value"), apn.findtext("username") or "",
+                        apn.findtext("password") or "")
+    return "internet", "", ""
+
+
 def read_sims():
-    """Modem path -> card number, IMSI, name and access point."""
+    """Modem path -> card number, IMSI and name."""
     sims = {}
     for path in MODEMS:
         try:
             card, = ofono(path, "org.ofono.SimManager", "GetProperties")
-            contexts, = ofono(path, "org.ofono.ConnectionManager", "GetContexts")
+            ofono(path, "org.ofono.ConnectionManager", "GetProperties")
         except GLib.Error:
             continue
-        if not card.get("CardIdentifier") or not card.get("SubscriberIdentity"):
-            continue
-        apn = next((c["AccessPointName"] for _, c in contexts
-                    if c.get("Type") == "internet" and c.get("AccessPointName")), "internet")
-        sims[path] = {
-            "card": card["CardIdentifier"], "imsi": card["SubscriberIdentity"], "apn": apn,
-            "name": card.get("ServiceProviderName") or f"SIM {MODEMS.index(path) + 1}"}
+        if card.get("CardIdentifier") and card.get("SubscriberIdentity"):
+            sims[path] = {
+                "card": card["CardIdentifier"], "imsi": card["SubscriberIdentity"],
+                "name": card.get("ServiceProviderName") or f"SIM {MODEMS.index(path) + 1}"}
     return sims
 
 
 def read_profiles():
-    """Card number -> list of (route metric, UUID)."""
+    """Card number -> (off, route metric, UUID) of its best profile."""
     found = {}
     for line in nmcli("-t", "-f", "UUID,TYPE", "connection", "show").splitlines():
         uuid, kind = line.split(":")[:2]
@@ -60,11 +82,37 @@ def read_profiles():
         card, metric, auto = values[:3]
         if card:
             metric = int(metric)
-            found.setdefault(card, []).append((metric if metric > 0 else OTHER + 1, uuid))
+            entry = (auto != "yes", metric if metric > 0 else OTHER + 1, uuid)
+            found[card] = min(found.get(card, entry), entry)
         elif auto == "yes":
             # Not bound to a card: it would start on either SIM.
             nmcli("connection", "modify", uuid, "connection.autoconnect", "no")
     return found
+
+
+def add_profile(path, sim):
+    apn, user, password = access_point(sim["imsi"])
+    metric = str(PREFERRED if path == MODEMS[0] else OTHER)
+    login = ["gsm.username", user, "gsm.password", password] if user else []
+    nmcli("connection", "add", "type", "gsm", "ifname", "*", "con-name", f"{sim['name']} data",
+          "gsm.apn", apn, *login, "gsm.sim-id", sim["card"], "connection.autoconnect", "yes",
+          "ipv4.route-metric", metric, "ipv6.route-metric", metric)
+    print("New profile for", path, "with", apn, flush=True)
+
+
+def device(path):
+    """State and reason numbers of a modem in NetworkManager."""
+    values = nmcli("-g", "GENERAL.STATE,GENERAL.REASON", "device", "show", path).split("\n")
+    return [value.split(" ")[0] for value in values] if len(values) == 2 else ["0", "0"]
+
+
+def keep_idle(path, listed):
+    """Stop data on a modem. Settings must not see that as turned off."""
+    state, reason = device(path)
+    nmcli("device", "set", path, "autoconnect", "no")
+    if int(state) >= 40 or (listed and reason == USER_REQUESTED):
+        nmcli("device", "set", path, "managed", "no")
+        nmcli("device", "set", path, "managed", "yes", "autoconnect", "no")
 
 
 def power(path, on):
@@ -77,42 +125,38 @@ def update():
     sims = read_sims()
     if not sims:
         return False
+    complete = len(sims) == len(MODEMS)
     profiles = read_profiles()
     for path, sim in sims.items():
         if sim["card"] not in profiles:
-            metric = str(PREFERRED if path == MODEMS[0] else OTHER)
-            nmcli("connection", "add", "type", "gsm", "ifname", "*",
-                  "con-name", f"{sim['name']} data", "gsm.apn", sim["apn"],
-                  "gsm.sim-id", sim["card"], "connection.autoconnect", "no",
-                  "ipv4.route-metric", metric, "ipv6.route-metric", metric)
-            print("New profile for", path, flush=True)
+            nmcli("device", "set", path, "autoconnect", "no")
+            add_profile(path, sim)
             profiles = read_profiles()
-    ready = [p for p in sims if sims[p]["card"] in profiles]
+    ready = {p: profiles[s["card"]] for p, s in sims.items() if s["card"] in profiles}
     if not ready:
         return False
-    chosen = min(ready, key=lambda p: (min(profiles[sims[p]["card"]])[0], p))
+    chosen = min(ready, key=lambda path: (ready[path][:2], path))
+    for path in ready:
+        if path != chosen:
+            keep_idle(path, listed=not ready[path][0])
+            power(path, False)
     if chosen == current:
-        return len(sims) == len(MODEMS)
+        return complete
 
     print("Mobile data on", chosen, flush=True)
-    for path in ready:
-        for _, uuid in profiles[sims[path]["card"]]:
-            nmcli("connection", "modify", uuid, "connection.autoconnect",
-                  "yes" if path == chosen else "no")
-        if path != chosen:
-            nmcli("device", "disconnect", path)
-            power(path, False)
     ofono("/", "org.nemomobile.ofono.ModemManager", "SetDefaultDataSim",
           GLib.Variant("(s)", (sims[chosen]["imsi"],)))
     power(chosen, True)
+    nmcli("device", "set", chosen, "autoconnect", "yes")
     current = chosen
-    GLib.timeout_add_seconds(6, connect, chosen, min(profiles[sims[chosen]["card"]])[1])
-    return len(sims) == len(MODEMS)
+    if not ready[chosen][0]:
+        GLib.timeout_add_seconds(6, connect, chosen, ready[chosen][2])
+    return complete
 
 
 def connect(path, uuid):
     if path == current:
-        nmcli("--wait", "30", "connection", "up", uuid, "ifname", path)
+        nmcli("--wait", "35", "connection", "up", uuid, "ifname", path)
     return False
 
 
@@ -141,9 +185,8 @@ def restarted(*_args):
     later(5)
 
 
-bus.signal_subscribe("org.freedesktop.NetworkManager",
-                     "org.freedesktop.NetworkManager.Settings.Connection", "Updated",
-                     None, None, 0, lambda *_: later())
+bus.signal_subscribe(NM, NM + ".Settings.Connection", "Updated", None, None, 0,
+                     lambda *_: later())
 Gio.bus_watch_name_on_connection(bus, OFONO, 0, restarted, None)
 later(1)
 GLib.MainLoop().run()
