@@ -16,6 +16,7 @@ on:
           - 15.0-perf-ksun-nf
           - 15.0-base-F
           - 15.0-suNext-F
+          - 15.0-droidian
       ref:
         description: "Optional: build this branch or full commit SHA with the settings of the branch above"
         required: false

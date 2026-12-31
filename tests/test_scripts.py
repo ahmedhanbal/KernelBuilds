@@ -44,6 +44,9 @@ class ConfigTest(unittest.TestCase):
         expected = {"stock": "base", "ksu": "su", "ksun": "suNext", "ksun-susfs": "susNext"}
         for repo in CONFIG["repos"].values():
             for name, branch in repo["branches"].items():
+                if name.endswith("-droidian"):
+                    self.assertEqual(branch["variants"], {"stock": {"label": "droidian"}}, name)
+                    continue
                 for variant, spec in branch["variants"].items():
                     touch = ""
                     if name + "-nf" in repo["branches"]:
