@@ -11,7 +11,7 @@ name=$(basename "$kernel_zip" .zip)
 unzip -qo "$kernel_zip" Image.gz-dtb dtbo.img -d "$work"
 
 dpkg-deb -x "$deb" "$work/deb"
-initrd=$(find "$work/deb" -type f -name 'initrd.img-halium-generic.gz')
+initrd=$(find "$work/deb" -type f -name 'initrd.img-halium-generic')
 [ -n "$initrd" ] || { echo "::error::No gzip initrd in $deb"; find "$work/deb" -type f; exit 1; }
 gzip -dc "$initrd" >"$work/initrd.cpio"
 
