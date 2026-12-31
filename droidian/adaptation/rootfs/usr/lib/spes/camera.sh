@@ -7,5 +7,6 @@ if [ ! -x "$renamed" ] || [ "$original" -nt "$renamed" ] || [ "$script" -nt "$re
 	rm -f "$renamed"
 	python3 "$script" "$original" "$renamed"
 fi
-[ -x "$renamed" ] && exec "$renamed" "$@"
+# Qt would show the old names from its cache of the original app.
+[ -x "$renamed" ] && QML_DISABLE_DISK_CACHE=1 exec "$renamed" "$@"
 exec "$original" "$@"
