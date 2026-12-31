@@ -18,6 +18,9 @@ OLD = ('text: " " + settings.cameras[model.cameraId].resolution + "MP"'
 NEW = ('text: " " + (' + NAMES + '[model.cameraId] || pos) + "  "'
        ' + settings.cameras[model.cameraId].resolution + "MP"')
 
+# Do not explain the timer after every photo.
+BANNER = ("property var hideTimerInfo: 0", "property var hideTimerInfo: 1")
+
 
 def patch(data):
     start = 0
@@ -33,7 +36,8 @@ def patch(data):
             continue
         if len(text.encode()) != size or text.count(OLD) != 1:
             continue
-        lines = text.replace(OLD, NEW).split("\n")
+        text = text.replace(OLD, NEW).replace(*BANNER)
+        lines = text.split("\n")
         # Comment lines and indentation make room for the longer label.
         text = "\n".join(line.strip() for line in lines
                          if not line.strip().startswith("//"))
