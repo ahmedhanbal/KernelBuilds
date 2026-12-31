@@ -1,0 +1,5 @@
+# Closing a camera subdevice resets the sensor behind it. Apps that look for
+# webcams open all of them, and the camera service then fails. It has its own
+# nodes in the Android container, so keep these ones for root only.
+# The number puts this after 70-uaccess.rules and before 73-seat-late.rules.
+SUBSYSTEM=="video4linux", KERNEL=="v4l-subdev*", TAG-="uaccess", OWNER="root", GROUP="root", MODE="0600"
