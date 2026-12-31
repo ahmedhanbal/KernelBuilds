@@ -35,9 +35,11 @@ echo 'generate_gki_certificate = None' >"$work/py/gki/generate_gki_certificate.p
 export PYTHONPATH="$work/py"
 
 # datapart selects the card. Without it the initramfs would use userdata.
+# lsm leaves out bpf: next to AppArmor it makes every mount of a block device
+# fail with ENOENT.
 mkbootimg --header_version 3 --os_version 13.0.0 --os_patch_level 2023-01 \
   --kernel "$work/Image.gz-dtb" --ramdisk "$work/ramdisk.gz" \
-  --cmdline "console=tty0 loop.max_part=7 datapart=/dev/mmcblk0p1 droidian.lvm.disable" \
+  --cmdline "console=tty0 loop.max_part=7 datapart=/dev/mmcblk0p1 droidian.lvm.disable lsm=lockdown,yama,loadpin,safesetid,integrity,apparmor" \
   --output "$out/$name-sdcard-boot.img"
 cp "$work/dtbo.img" "$out/$name-dtbo.img"
 (cd "$here/droidian/adaptation" && zip -qr -X "$out/adaptation-droidian-spes.zip" .)
