@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=spes backlight
+Exec=/bin/sh /usr/lib/spes/backlight.sh
+NoDisplay=true
