@@ -32,7 +32,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
-        run: gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -p 'hanbal-perf-droidian-*' -D kernel
+        run: |
+          # "gh run download" would unpack the flashable ZIP.
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::The run ID must be a number"; exit 1; }
+          mkdir kernel
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | test("-droidian-.*\\.zip$")) | [.id, .digest, .name] | @tsv' |
+          while IFS=$'\t' read -r artifact digest name; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" >"kernel/$name"
+            echo "${digest#sha256:}  kernel/$name" | sha256sum -c -
+          done
 
       - name: Download the Droidian initramfs
         env:
