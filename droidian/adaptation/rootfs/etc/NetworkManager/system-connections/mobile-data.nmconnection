@@ -1,0 +1,15 @@
+[connection]
+id=Mobile data
+uuid=799ee776-0fdf-414c-a1aa-00087563fc6e
+type=gsm
+
+[gsm]
+apn=internet
+
+[ipv4]
+method=auto
+route-metric=800
+
+[ipv6]
+method=auto
+route-metric=800
