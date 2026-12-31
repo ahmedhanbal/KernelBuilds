@@ -1,0 +1,8 @@
+[Unit]
+Description=Follow the mobile data SIM chosen in Settings
+After=ofono.service NetworkManager.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/lib/spes/data-sim.py
+Restart=always
+RestartSec=10

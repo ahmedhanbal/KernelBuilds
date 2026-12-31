@@ -49,8 +49,6 @@ find . -type f | while read -r file; do
 	mkdir -p "$TMP/root/$(dirname "$file")" && cp "$file" "$TMP/root/$file" &&
 		chown 0:0 "$TMP/root/$file" && chmod 644 "$TMP/root/$file" || touch "$TMP/failed"
 done
-# NetworkManager ignores profiles that others can read.
-chmod 600 "$TMP/root/etc/NetworkManager/system-connections/"*.nmconnection
 if [ -e "$TMP/failed" ]; then rm "$TMP/failed"; abort "Could not copy every file"; fi
 
 cleanup
