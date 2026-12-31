@@ -1,0 +1,1 @@
+# Tells flashlightd to use /sys/class/leds instead of the camera.
