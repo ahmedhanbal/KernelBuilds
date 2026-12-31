@@ -185,8 +185,20 @@ def restarted(*_args):
     later(5)
 
 
+def device_changed(_bus, _sender, _path, _interface, _signal, args):
+    state = args.unpack()[0]
+    if state == 40:  # A connection starts. Is it on the right SIM?
+        later(1)
+
+
 bus.signal_subscribe(NM, NM + ".Settings.Connection", "Updated", None, None, 0,
                      lambda *_: later())
-Gio.bus_watch_name_on_connection(bus, OFONO, 0, restarted, None)
+# NetworkManager also makes profiles of its own, not bound to a card.
+bus.signal_subscribe(NM, NM + ".Settings", "NewConnection", None, None, 0,
+                     lambda *_: later(1))
+bus.signal_subscribe(NM, NM + ".Device", "StateChanged", None, None, 0, device_changed)
+# NetworkManager gets new devices when either of these starts again.
+for service in (OFONO, "org.freedesktop.ModemManager1"):
+    Gio.bus_watch_name_on_connection(bus, service, 0, restarted, None)
 later(1)
 GLib.MainLoop().run()

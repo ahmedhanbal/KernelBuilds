@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SMS SIM
+Comment=Choose the SIM that sends SMS
+Exec=/usr/bin/python3 /usr/lib/spes/sms-sim.py
+Icon=org.gnome.Settings
+Categories=Settings;
+X-Purism-FormFactor=Workstation;Mobile;
